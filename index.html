@@ -51,7 +51,7 @@
       <h2>Para llevar y domicilios abiertos</h2><div id="other-orders"></div>
     </div>
     <div id="caja-home" hidden>
-      <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px">📊 Ventas del día, historial y cierre de caja</button>
+      <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px">📊 Ventas del día e historial</button>
       <h2>Pedidos pendientes de cobro</h2><div id="cash-orders"></div>
     </div>
     <p id="home-status" class="status" role="status"></p><button id="refresh" class="outline">⟳ Actualizar</button>
@@ -71,7 +71,7 @@
   </div>
   <div id="history-page" class="page" hidden>
     <button type="button" id="back-history" class="outline">← Volver a Caja</button>
-    <div class="eyebrow" style="margin-top:20px">CONTROL DE VENTAS</div><h1>Historial y cierre de caja</h1>
+    <div class="eyebrow" style="margin-top:20px">CONTROL DE VENTAS</div><h1 id="history-title">Historial de ventas</h1>
     <div class="card"><label for="history-date">Fecha del día a consultar (Colombia)</label>
       <div class="fields"><input id="history-date" type="date" class="field">
         <button id="history-refresh" class="outline" type="button">Consultar ventas</button></div>
@@ -79,7 +79,7 @@
       <button id="print-history" class="outline" type="button" style="width:100%;margin-top:8px">🖨️ Imprimir resumen del día</button>
     </div>
     <div class="card"><h2>Ventas cobradas</h2><div id="history-orders"></div></div>
-    <div class="card"><h2>Cierre de caja</h2>
+    <div class="card" id="admin-closure" hidden><h2>Cierre diario de caja</h2>
       <p class="muted tiny">Cuando termine la jornada, escribe el dinero en efectivo que contaste. El sistema compara contra el efectivo registrado en ventas. Un cierre guardado no se puede repetir.</p>
       <label for="cash-counted">Efectivo contado ($)</label><input id="cash-counted" class="field" type="number" min="0" step="100" placeholder="Ej. 250000">
       <button id="close-day" class="primary" type="button" style="width:100%;margin-top:14px">Registrar cierre de caja</button>
@@ -178,6 +178,9 @@ async function validateSession(){
   $('home-title').textContent=role==='mesero'?'Mesas y pedidos':'Pedidos y cobros';
   $('home-pill').textContent=role==='mesero'?'7 mesas':'Caja';
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
+  $('admin-closure').hidden=role!=='administrador';
+  $('history-title').textContent=role==='administrador'?'Historial y cierre diario':'Historial de ventas';
+  $('open-history').textContent=role==='administrador'?'📊 Ventas del día, historial y cierre diario':'📊 Ventas del día e historial';
   show('home');await refreshHome();
 }
 async function refreshHome(){
@@ -603,7 +606,8 @@ function renderHistory(){
     d.append(make('strong','',orderLabel(o)+' · '+money(o.total)),make('small','','#'+(o.numero_recibo||'anterior')+' · '+colombiaDateTime(o.cerrado_en)+' · '+(o.forma_pago||'—')));
     b.append(d,make('span','','Reimprimir ›'));b.addEventListener('click',()=>openBill({...o,estado:'cobrado'}));l.append(b);
   }
-  $('close-day').disabled=!!closure;
+  $('admin-closure').hidden=role!=='administrador';
+  $('close-day').disabled=role!=='administrador'||!!closure;
   if(closure){
     v.append(make('strong','ok','Cierre registrado · '+closure.fecha));
     addTotal(v,'Efectivo contado',closure.efectivo_contado);
@@ -612,7 +616,7 @@ function renderHistory(){
   }else{status('close-status','Aún no se ha registrado cierre de este día.')}
 }
 async function closeCash(){
-  if(role==='mesero'||closure)return;
+  if(role!=='administrador'||closure)return;
   const counted=Number($('cash-counted').value),date=$('history-date').value;
   if(!Number.isFinite(counted)||counted<0||!$('cash-counted').value.trim()){
     status('close-status','Escribe cuánto efectivo contaste.',true);return;
