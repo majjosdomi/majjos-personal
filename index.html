@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171717">
-<title>MAJJOS | Mesero y Caja · Selección práctica</title>
+<title>MAJJOS | Personal · Acceso seguro</title>
 <style>
 :root{--black:#171717;--white:#fffaf0;--paper:#f7f5f1;--orange:#e87524;--gold:#f2ad00;--ink:#252525;--line:#e8e0d5;--green:#157b4c;--brown:#a96217}
 *{box-sizing:border-box} [hidden]{display:none!important}body{margin:0;color:var(--ink);background:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
@@ -41,7 +41,7 @@
   <button id="login-button" class="primary" type="submit">INGRESAR</button></form><p id="login-status" class="status" role="status"></p></div></main>
 </div>
 <div id="workspace" hidden>
-  <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><button id="logout" type="button">Cerrar sesión</button></div></header>
+  <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><small id="active-user" style="display:block;color:#fffaf0;overflow-wrap:anywhere"></small><button id="logout" type="button">Cerrar sesión</button></div></header>
   <div id="home" class="page">
     <p class="note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
@@ -134,6 +134,7 @@ const make = (t,c,txt) => {let e=document.createElement(t);if(c)e.className=c;if
 let db, role='', user=null, orders=[], current=null, catalog=[], categories=[], saved=[], draft=[], cambios=[], category='', selected=null, variant=null, quantity=1, extraIds=new Set(), configPanel='', configEdit=null, requestToken=0, saving=false, savingEdit=false, charging=false, bill=null, payment='efectivo', historyRows=[], closure=null;
 const roleNames={mesero:'MESERO',caja:'CAJA',administrador:'ADMINISTRADOR'};
 let toastTimer;
+let authEpoch = 0, authBusy = false;
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000)}
 function status(id,msg,isError=false){$(id).textContent=msg;$(id).classList.toggle('error',isError)}
 function show(id){for(let k of ['home','order-page','cash-detail','history-page'])$(k).hidden=(k!==id)}
@@ -162,26 +163,60 @@ function savedSum(){return saved.reduce((s,x)=>s+num(x.precio_unitario)*x.cantid
 function getFee(){return current?.tipo==='domicilio'?Math.max(0,num($('delivery-fee').value)):0}
 function updateCartBadge(){$('cart-qty').textContent=draft.reduce((s,x)=>s+x.cantidad,0)+saved.reduce((s,x)=>s+x.cantidad,0);$('cart-total').textContent=money(draftSum()+savedSum()+getFee());$('save-items').disabled=saving||draft.length===0}
 function formatError(e){return str(e?.message||e||'Error desconocido')}
-function clientReady(){if(!window.supabase?.createClient){status('login-status','No se pudo cargar Supabase. Comprueba la conexión a internet.',true);return false}db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLIC_KEY);return true}
-async function validateSession(){
-  if(!db)return;
+// Sesiones independientes por pestaña: no se comparte accidentalmente el administrador con Caja.
+function clientReady(){
+  if(!window.supabase?.createClient){status('login-status','No se pudo cargar Supabase. Comprueba la conexión a internet.',true);return false}
+  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLIC_KEY,{
+    auth:{storage:window.sessionStorage,storageKey:'majjos-personal-sesion-v2',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  });
+  return true;
+}
+function clearPrivateScreen(){
+  requestToken++;
+  user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
+  bill=null;closure=null;historyRows=[];configEdit=null;
+  $('active-user').textContent='';$('role-title').firstChild.textContent='PERSONAL';
+  $('admin-closure').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
+  $('config-modal').hidden=true;$('cart-modal').hidden=true;
+  show('home');
+}
+async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent=false){
+  if(!db)return false;
+  const priorId=user?.id, priorRole=role;
+  if(preserveCurrent&&priorId){$('workspace').hidden=true}else clearPrivateScreen();
   const {data,error}=await db.auth.getUser();
-  if(error||!data?.user){user=null;role='';$('workspace').hidden=true;$('login').hidden=false;return}
-  const profile=await db.from('majjos_staff').select('rol,activo').eq('user_id',data.user.id).maybeSingle();
-  if(profile.error||!profile.data?.activo||!roleNames[profile.data.rol]){
-    await db.auth.signOut();$('workspace').hidden=true;$('login').hidden=false;
-    status('login-status','El usuario no tiene un perfil MAJJOS activo.',true);return;
+  if(token!==authEpoch)return false;
+  if(error||!data?.user){clearPrivateScreen();return false;}
+  if(expectedId&&data.user.id!==expectedId){
+    await db.auth.signOut({scope:'local'});
+    if(token===authEpoch){clearPrivateScreen();status('login-status','La cuenta activa no coincide con el usuario que ingresaste. Vuelve a iniciar sesión.',true)}
+    return false;
   }
+  const profile=await db.from('majjos_staff').select('rol,activo').eq('user_id',data.user.id).maybeSingle();
+  if(token!==authEpoch)return false;
+  if(profile.error||!profile.data?.activo||!roleNames[profile.data.rol]){
+    await db.auth.signOut({scope:'local'});
+    if(token===authEpoch){clearPrivateScreen();status('login-status','El usuario no tiene un perfil MAJJOS activo.',true)}
+    return false;
+  }
+  if(preserveCurrent&&priorId===data.user.id&&priorRole===profile.data.rol){
+    $('workspace').hidden=false;
+    if(!current&&!$('home').hidden)await refreshHome();
+    return token===authEpoch;
+  }
+  clearPrivateScreen();
   user=data.user;role=profile.data.rol;
   $('login').hidden=true;$('workspace').hidden=false;
   $('role-title').firstChild.textContent=roleNames[role];
+  $('active-user').textContent=user.email||'';
   $('home-title').textContent=role==='mesero'?'Mesas y pedidos':'Pedidos y cobros';
-  $('home-pill').textContent=role==='mesero'?'7 mesas':'Caja';
+  $('home-pill').textContent=role==='mesero'?'7 mesas':role==='administrador'?'Administración':'Caja';
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
   $('admin-closure').hidden=role!=='administrador';
   $('history-title').textContent=role==='administrador'?'Historial y cierre diario':'Historial de ventas';
   $('open-history').textContent=role==='administrador'?'📊 Ventas del día, historial y cierre diario':'📊 Ventas del día e historial';
   show('home');await refreshHome();
+  return token===authEpoch;
 }
 async function refreshHome(){
   if(!role)return;const token=++requestToken;status('home-status','Actualizando…');
@@ -639,9 +674,45 @@ function printHistory(){
   a.append(make('div','pr-line thermal-muted','Reporte interno · MAJJOS'));
   window.print();
 }
-async function signOut(){requestToken++;await db.auth.signOut();user=null;role='';$('login').hidden=false;$('workspace').hidden=true;$('password').value='';status('login-status','');}
+async function signOut(){
+  if(authBusy)return;
+  authBusy=true;authEpoch++;
+  clearPrivateScreen();
+  $('login-button').disabled=true;
+  $('email').value='';$('password').value='';
+  status('login-status','Cerrando la sesión anterior…');
+  try{
+    const {error}=await db.auth.signOut({scope:'local'});
+    if(error)throw error;
+    status('login-status','Sesión cerrada. Puedes ingresar con otra cuenta.');
+  }catch(e){
+    status('login-status','No se pudo confirmar el cierre de sesión. Actualiza la página antes de ingresar: '+formatError(e),true);
+  }finally{authBusy=false;$('login-button').disabled=false}
+}
 function wire(){
-  $('login-form').addEventListener('submit',async e=>{e.preventDefault();let b=$('login-button');b.disabled=true;status('login-status','Conectando…');try{const r=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(r.error)throw r.error;$('password').value='';await validateSession()}catch(x){status('login-status','No se pudo ingresar: '+formatError(x),true)}finally{b.disabled=false}});
+  $('login-form').addEventListener('submit',async e=>{
+    e.preventDefault();if(authBusy)return;
+    authBusy=true;const token=++authEpoch;
+    const b=$('login-button');b.disabled=true;
+    const email=$('email').value.trim().toLowerCase(),password=$('password').value;
+    clearPrivateScreen();status('login-status','Verificando la cuenta…');
+    try{
+      // Cerrar cualquier sesión que haya quedado activa ANTES de cambiar de usuario.
+      const out=await db.auth.signOut({scope:'local'});
+      if(out.error)throw out.error;
+      const r=await db.auth.signInWithPassword({email,password});
+      if(r.error)throw r.error;
+      if(!r.data?.user||String(r.data.user.email||'').toLowerCase()!==email){
+        await db.auth.signOut({scope:'local'});
+        throw new Error('La cuenta autenticada no coincide con el correo ingresado');
+      }
+      $('password').value='';
+      const valid=await validateSession(token,r.data.user.id);
+      if(!valid&&token===authEpoch)status('login-status','No se pudo verificar el perfil. Intenta nuevamente.',true);
+    }catch(x){
+      if(token===authEpoch){clearPrivateScreen();status('login-status','No se pudo ingresar: '+formatError(x),true)}
+    }finally{authBusy=false;b.disabled=false}
+  });
   $('logout').addEventListener('click',signOut);$('refresh').addEventListener('click',refreshHome);
   $('new-pickup').addEventListener('click',()=>openOrder('para_llevar'));
   $('new-delivery').addEventListener('click',()=>openOrder('domicilio'));
@@ -661,7 +732,8 @@ function wire(){
   $('pay-cash').addEventListener('click',()=>{payment='efectivo';renderPayment()});$('pay-transfer').addEventListener('click',()=>{payment='transferencia';renderPayment()});
   $('print-bill').addEventListener('click',printBill);$('charge').addEventListener('click',chargeOrder);
   $('cancel-order').addEventListener('click',cancelOrder);$('print-cancel').addEventListener('click',printCancelTicket);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!current&&!$('home').hidden)refreshHome()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!authBusy)validateSession(++authEpoch,null,true)});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&role&&!authBusy)validateSession(++authEpoch,null,true)});
 }
 wire();if(clientReady())validateSession().catch(e=>status('login-status','Error de conexión: '+formatError(e),true));
 </script>
