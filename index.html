@@ -69,7 +69,7 @@
       <h2>Para llevar y domicilios abiertos</h2><div id="other-orders"></div>
     </div>
     <div id="caja-home" hidden>
-      <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px">📊 Ventas del día e historial</button>
+      <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px" hidden>📊 Ventas del día e historial</button>
       <h2>Pedidos pendientes de cobro</h2><div id="cash-orders"></div>
     </div>
     <p id="home-status" class="status" role="status"></p><button id="refresh" class="outline">⟳ Actualizar</button>
@@ -251,8 +251,9 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
   $('admin-closure').hidden=role!=='administrador';
   $('admin-monthly').hidden=role!=='administrador';
-  $('history-title').textContent=role==='administrador'?'Historial y cierre diario':'Historial de ventas';
-  $('open-history').textContent=role==='administrador'?'📊 Ventas del día, historial y cierre diario':'📊 Ventas del día e historial';
+  $('open-history').hidden=role!=='administrador';
+  $('history-title').textContent='Historial y cierre diario';
+  $('open-history').textContent='📊 Ventas del día, historial y cierre diario';
   show('home');await refreshHome();
   return token===authEpoch;
 }
@@ -573,8 +574,8 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   bill.items.forEach(i=>{let r=make('div','bill-item');let info=make('div');info.append(make('strong','',i.cantidad+' × '+i.nombre_producto));if(i.adiciones?.length)info.append(make('span','modifier',extraNames(i.adiciones)));if(i.observaciones)info.append(make('small','','Obs.: '+i.observaciones));r.append(info,make('div','',money(num(i.cantidad)*num(i.precio_unitario))));a.append(r)});
   const total=bill.totals;if(total){addTotal(a,'Subtotal',total.subtotal);if(num(total.domicilio))addTotal(a,'Domicilio',total.domicilio);addTotal(a,'TOTAL',total.total)}
   const paid=o.estado==='cobrado', canceled=o.estado==='cancelado';
-  $('cancel-order').hidden=paid||canceled;
-  $('print-cancel').hidden=!canceled;
+  $('cancel-order').hidden=role!=='administrador'||paid||canceled;
+  $('print-cancel').hidden=role!=='administrador'||!canceled;
   $('bill-help').textContent=canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
   $('charge').textContent=paid?'✓ Ya cobrado':'✓ Cobrar y liberar mesa';
   $('charge').disabled=paid||canceled||!total||!bill.items.length;
@@ -600,7 +601,7 @@ async function chargeOrder(){
   finally{charging=false}
 }
 async function cancelOrder(){
-  if(!bill||bill.order.estado!=='abierto')return;
+  if(role!=='administrador'||!bill||bill.order.estado!=='abierto')return;
   if(!confirm('¿CANCELAR TODO EL PEDIDO '+orderLabel(bill.order)+' SIN COBRAR? Si fue enviado a cocina debes avisar de la cancelación.'))return;
   $('cancel-order').disabled=true;
   try{
@@ -611,7 +612,7 @@ async function cancelOrder(){
   }catch(e){status('cash-status','No se pudo cancelar: '+formatError(e),true);$('cancel-order').disabled=false}
 }
 function printCancelTicket(){
-  if(!bill||bill.order.estado!=='cancelado')return;
+  if(role!=='administrador'||!bill||bill.order.estado!=='cancelado')return;
   const a=$('print-area');printHeader(a,'CANCELAR PEDIDO');
   a.append(make('div','','IMPORTANTE · DETENER PREPARACIÓN'),make('div','','Pedido: '+orderLabel(bill.order)),make('div','','Fecha: '+colombiaDateTime()));
   for(const x of bill.items){const r=make('div','pr-line',x.cantidad+' × '+x.nombre_producto);a.append(r);if(x.adiciones?.length)a.append(make('div','',extraNames(x.adiciones)));}
@@ -644,7 +645,7 @@ function printBill(){
   window.print();
 }
 async function openHistory(){
-  if(role==='mesero')return;
+  if(role!=='administrador')return;
   $('history-date').value=colombiaDay();
   $('cash-counted').value='';
   historyLoadedDate='';
@@ -654,7 +655,7 @@ async function openHistory(){
   await refreshHistory();
 }
 async function refreshHistory(){
-  if(role==='mesero')return;
+  if(role!=='administrador')return;
   const date=$('history-date').value||colombiaDay();if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   status('history-status','Consultando ventas…');$('history-refresh').disabled=true;
   historyLoadedDate='';
@@ -772,7 +773,7 @@ async function closeCash(){
   }
 }
 function printHistory(){
-  if(role==='mesero')return;
+  if(role!=='administrador')return;
   const a=$('print-area'),x=historyStats();printHeader(a,'RESUMEN DE CAJA');
   a.append(make('div','','Fecha (Colombia): '+$('history-date').value));
   addTotal(a,'Ventas: '+x.n,x.tot);addTotal(a,'Efectivo',x.ef);addTotal(a,'Transferencias',x.tr);
