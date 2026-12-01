@@ -79,6 +79,18 @@
       <button id="print-history" class="outline" type="button" style="width:100%;margin-top:8px">🖨️ Imprimir resumen del día</button>
     </div>
     <div class="card"><h2>Ventas cobradas</h2><div id="history-orders"></div></div>
+    <div class="card" id="admin-monthly" hidden>
+      <h2>📅 Reporte mensual de MAJJOS</h2>
+      <p class="muted tiny">Ventas cobradas por fecha de Colombia. No mezcla las ventas de diferentes días; el acumulado corresponde únicamente al mes seleccionado. Solo Administrador.</p>
+      <label for="monthly-date">Mes que deseas consultar</label>
+      <div class="fields"><input id="monthly-date" class="field" type="month">
+        <button id="monthly-refresh" type="button" class="outline">Consultar mes</button></div>
+      <p id="monthly-status" class="status" role="status"></p>
+      <div id="monthly-totals"></div>
+      <h3>Detalle por día</h3>
+      <div id="monthly-days"></div>
+      <button id="print-monthly" type="button" class="outline" style="width:100%;margin-top:12px" disabled>🖨️ Imprimir resumen del mes</button>
+    </div>
     <div class="card" id="admin-closure" hidden><h2>Cierre diario de caja</h2>
       <p class="muted tiny">Cuando termine la jornada, escribe el dinero en efectivo que contaste. El sistema compara contra el efectivo registrado en ventas. Un cierre guardado no se puede repetir.</p>
       <label for="cash-counted">Efectivo contado ($)</label><input id="cash-counted" class="field" type="number" min="0" step="100" placeholder="Ej. 250000">
@@ -133,6 +145,7 @@ const str = s => String(s??'');
 const make = (t,c,txt) => {let e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=str(txt);return e;};
 let db, role='', user=null, orders=[], current=null, catalog=[], categories=[], saved=[], draft=[], cambios=[], category='', selected=null, variant=null, quantity=1, extraIds=new Set(), configPanel='', configEdit=null, requestToken=0, saving=false, savingEdit=false, charging=false, bill=null, payment='efectivo', historyRows=[], closure=null;
 const roleNames={mesero:'MESERO',caja:'CAJA',administrador:'ADMINISTRADOR'};
+let monthlyRows=[], monthlyQueryMonth='';
 let toastTimer;
 let authEpoch = 0, authBusy = false;
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000)}
@@ -174,7 +187,9 @@ function clientReady(){
 function clearPrivateScreen(){
   requestToken++;
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
-  bill=null;closure=null;historyRows=[];configEdit=null;
+  bill=null;closure=null;historyRows=[];monthlyRows=[];monthlyQueryMonth='';configEdit=null;
+  $('admin-monthly').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
+  $('print-monthly').disabled=true;status('monthly-status','');
   $('active-user').textContent='';$('role-title').firstChild.textContent='PERSONAL';
   $('admin-closure').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
   $('config-modal').hidden=true;$('cart-modal').hidden=true;
@@ -213,6 +228,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('home-pill').textContent=role==='mesero'?'7 mesas':role==='administrador'?'Administración':'Caja';
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
   $('admin-closure').hidden=role!=='administrador';
+  $('admin-monthly').hidden=role!=='administrador';
   $('history-title').textContent=role==='administrador'?'Historial y cierre diario':'Historial de ventas';
   $('open-history').textContent=role==='administrador'?'📊 Ventas del día, historial y cierre diario':'📊 Ventas del día e historial';
   show('home');await refreshHome();
@@ -607,7 +623,10 @@ function printBill(){
 }
 async function openHistory(){
   if(role==='mesero')return;
-  $('history-date').value=colombiaDay();show('history-page');window.scrollTo(0,0);
+  $('history-date').value=colombiaDay();
+  $('monthly-date').value=colombiaDay().slice(0,7);
+  $('admin-monthly').hidden=role!=='administrador';
+  show('history-page');window.scrollTo(0,0);
   await refreshHistory();
 }
 async function refreshHistory(){
@@ -674,6 +693,85 @@ function printHistory(){
   a.append(make('div','pr-line thermal-muted','Reporte interno · MAJJOS'));
   window.print();
 }
+// Resumen mensual: calculado en Supabase por fecha de Colombia, solo para Administrador.
+async function refreshMonthly(){
+  if(role!=='administrador')return;
+  const month=$('monthly-date').value;
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){
+    status('monthly-status','Selecciona un mes válido.',true);return;
+  }
+  $('monthly-refresh').disabled=true;
+  $('print-monthly').disabled=true;
+  status('monthly-status','Consultando el mes…');
+  monthlyRows=[];monthlyQueryMonth='';
+  $('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
+  const check=++requestToken;
+  try{
+    const r=await db.rpc('majjos_resumen_mensual',{p_mes:month+'-01'});
+    if(check!==requestToken||role!=='administrador')return;
+    if(r.error)throw r.error;
+    monthlyRows=Array.isArray(r.data)?r.data:[];
+    monthlyQueryMonth=month;
+    renderMonthly();
+    status('monthly-status','Mes consultado. Datos de ventas cobradas en Supabase.');
+    $('print-monthly').disabled=false;
+  }catch(e){
+    status('monthly-status','No se pudo consultar el mes: '+formatError(e),true);
+  }finally{$('monthly-refresh').disabled=false;}
+}
+function monthlyTotals(){
+  return monthlyRows.reduce((a,r)=>{
+    a.n+=Number(r.ventas)||0;
+    a.ef+=num(r.efectivo);
+    a.tr+=num(r.transferencias);
+    a.tot+=num(r.total);
+    a.cierres+=r.cierre_registrado?1:0;
+    return a;
+  },{n:0,ef:0,tr:0,tot:0,cierres:0});
+}
+function renderMonthly(){
+  const totals=$('monthly-totals'),days=$('monthly-days');
+  totals.replaceChildren();days.replaceChildren();
+  const t=monthlyTotals();
+  addTotal(totals,'Ventas cobradas ('+t.n+')',t.tot);
+  addTotal(totals,'Efectivo',t.ef);
+  addTotal(totals,'Transferencias',t.tr);
+  if(!monthlyRows.length){
+    days.append(make('p','muted','No hay ventas ni cierres registrados en este mes.'));
+    return;
+  }
+  for(const r of monthlyRows){
+    const box=make('div','row-item');
+    const title=make('strong','',r.fecha+' · '+(Number(r.ventas)||0)+' venta(s) · '+money(r.total));
+    const methods=make('small','', 'Efectivo '+money(r.efectivo)+' · Transferencias '+money(r.transferencias));
+    const state=make('small','',r.cierre_registrado?'Cierre diario registrado':'Sin cierre diario registrado');
+    box.append(title,methods,state);
+    if(r.cierre_registrado){
+      box.append(make('small','', 'Diferencia efectivo: '+money(r.diferencia)));
+    }
+    days.append(box);
+  }
+}
+function printMonthly(){
+  if(role!=='administrador'||!monthlyQueryMonth)return;
+  const a=$('print-area'),t=monthlyTotals();
+  printHeader(a,'REPORTE MENSUAL');
+  a.append(make('div','','Mes (Colombia): '+monthlyQueryMonth));
+  addTotal(a,'Ventas ('+t.n+')',t.tot);
+  addTotal(a,'Efectivo',t.ef);
+  addTotal(a,'Transferencias',t.tr);
+  a.append(make('div','pr-line'));
+  for(const r of monthlyRows){
+    const line=make('div','pr-line');
+    line.append(make('strong','',r.fecha+' · '+(Number(r.ventas)||0)+' venta(s)'));
+    line.append(make('div','','Total: '+money(r.total)));
+    line.append(make('div','','Efectivo: '+money(r.efectivo)+' · Transferencias: '+money(r.transferencias)));
+    line.append(make('div','','Cierre: '+(r.cierre_registrado?'registrado':'pendiente')));
+    a.append(line);
+  }
+  a.append(make('div','thermal-muted','Resumen interno · No es factura electrónica DIAN'));
+  window.print();
+}
 async function signOut(){
   if(authBusy)return;
   authBusy=true;authEpoch++;
@@ -727,6 +825,9 @@ function wire(){
   $('back-history').addEventListener('click',()=>{show('home');refreshHome()});
   $('history-refresh').addEventListener('click',refreshHistory);
   $('print-history').addEventListener('click',printHistory);
+  $('monthly-date').addEventListener('change',()=>{monthlyRows=[];monthlyQueryMonth='';$('print-monthly').disabled=true;status('monthly-status','Pulsa Consultar mes para ver los resultados del mes seleccionado.');$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren()});
+  $('monthly-refresh').addEventListener('click',refreshMonthly);
+  $('print-monthly').addEventListener('click',printMonthly);
   $('close-day').addEventListener('click',closeCash);
   $('back-cash').addEventListener('click',()=>{show('home');refreshHome()});
   $('pay-cash').addEventListener('click',()=>{payment='efectivo';renderPayment()});$('pay-transfer').addEventListener('click',()=>{payment='transferencia';renderPayment()});
