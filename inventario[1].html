@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<title>MAJJOS | Inventario</title>
+<style>
+:root{--black:#171717;--orange:#e87524;--gold:#e6b52d;--cream:#fffaf0;--line:#e7e0d5;--muted:#6e6b66;--red:#a73125}
+*{box-sizing:border-box}body{background:#f7f5f1;color:#292723;margin:0;font:15px system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}header{background:var(--black);color:var(--cream);padding:16px max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:29px;color:var(--orange);letter-spacing:-1px}header strong b{color:var(--gold)}header span{font-size:12px;font-weight:750;color:#ead3b8;text-align:right}main{max-width:850px;margin:0 auto;padding:18px 16px 40px}h1{font-size:30px;margin:10px 0 8px}h2{font-size:21px;margin:0 0 12px}h3{font-size:16px;margin:12px 0 8px}p{line-height:1.48}.small{font-size:13px;color:var(--muted)}.intro{color:#6d685f;font-size:14px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;margin:15px 0;padding:18px;box-shadow:0 2px 8px #00000008}.info{padding:12px;border:1px solid #f0d6a3;background:#fff5dd;border-radius:10px;color:#735525;font-size:13px}.fail{color:var(--red)}.success{color:#087647}.pill{border-radius:30px;display:inline-block;padding:8px 12px;font-size:13px;font-weight:800;background:#e7e8e6}.pill.on{background:#d6f3e2;color:#17613c}.pill.off{background:#f9e5d0;color:#7a4409}label{display:block;font-size:13px;font-weight:800;margin:12px 0 6px}input,select,button{font:inherit}input,select{background:#fff;width:100%;border:1px solid #d4cbbd;border-radius:10px;padding:11px;min-height:44px;color:#262626}input[type=checkbox]{width:auto;min-height:0;margin-right:8px;accent-color:#e87524}button{cursor:pointer;border:none;border-radius:10px;padding:12px 14px;min-height:43px;font-weight:750}button:disabled{opacity:.5}.primary{background:#e87524;color:#161616}.outline{background:#f2ebe2;color:#292929}.danger{background:#fff1ee;color:#983225;border:1px solid #ecc7c1}.full{width:100%;margin-top:12px}.grid{display:grid;grid-template-columns:1fr;gap:8px}.split{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #f1e9de;padding:12px 0}.row:last-child{border:0}.row strong{display:block}.row small{color:#766b5e;display:block;margin-top:4px}.row button{white-space:nowrap}.count{font-size:13px;color:#705631}#message{position:sticky;top:0;z-index:20;background:#e9f5ec;border-radius:8px;margin:12px 0;padding:11px 14px;min-height:20px}#message.error{background:#ffebea;color:#972e23}.warn{color:#a73524;font-weight:700}#low-list{line-height:1.8}.block{border-top:1px solid #eee4d9;margin-top:15px;padding-top:13px}.bad{color:#ab3923}.right{text-align:right}.busy{opacity:.65;pointer-events:none}
+@media(min-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.card{padding:22px}}
+</style>
+</head>
+<body>
+<header><strong>ma<b>jj</b>os</strong><span>ADMINISTRADOR<br>INVENTARIOS</span></header>
+<main>
+<button class="outline" id="back" type="button">← Volver a MAJJOS Personal</button>
+<h1>Inventario</h1>
+<p class="intro">Controla unidades y porciones preparadas. Al cobrar una venta, MAJJOS descuenta lo que lleva cada producto: carne, pan, queso, papas y adiciones.</p>
+<p class="info">Este módulo se instala <strong>desactivado</strong>. Los preparados de ejemplo comienzan con existencia 0. No hay cantidades de consumo inventadas: tú defines desde aquí la ficha de cada plato. No actives el descuento hasta registrar tus existencias y completar las fichas. Mientras permanezca desactivado, las ventas no descuentan inventario.</p>
+<div id="message" role="status">Comprobando acceso…</div>
+<button id="retry-access" class="outline" type="button" hidden>Reintentar conexión</button>
+<div id="app" hidden>
+<section class="card">
+<div class="split"><h2>Estado del inventario</h2><span id="flag" class="pill off">Desactivado</span></div>
+<p id="coverage" class="small">Comprobando productos…</p>
+<p id="pending" class="small"></p>
+<p class="small">Al activarlo, una venta con insumos agotados no podrá cobrarse. Esto evita existencias negativas y requiere que el Administrador registre las entradas a tiempo.</p>
+<button class="primary full" id="toggle" type="button">Activar descuento automático</button>
+</section>
+<section class="card">
+<h2>1. Productos preparados y existencias</h2>
+<p class="small">Aquí contarás piezas y porciones listas: carnes (125 g), panes, queso, tocineta, papas, gaseosas, tenders y bites. No llevaremos kilos ni materias primas.</p>
+<div class="grid triple"><div><label for="item-name">Nombre del preparado</label><input id="item-name" placeholder="Ej. Carne de hamburguesa (125 g)" maxlength="100"></div><div><label for="item-unit">Unidad</label><select id="item-unit"><option value="unidad">Unidad</option></select></div><div><label for="item-min">Alerta de mínimo</label><input id="item-min" type="number" inputmode="decimal" min="0" step="1" value="0"></div></div>
+<div class="split"><button id="item-save" class="primary" type="button">Guardar preparado</button><button id="item-cancel" class="outline" type="button" hidden>Cancelar edición</button></div>
+<h3>Existencias</h3><div id="item-list"></div>
+</section>
+<section class="card">
+<h2>2. Entradas, mermas y ajustes</h2>
+<div class="grid"><div><label for="move-item">Preparado</label><select id="move-item"></select></div><div><label for="move-type">Movimiento</label><select id="move-type"><option value="entrada">Entrada / compra</option><option value="merma">Merma / desperdicio</option><option value="ajuste_positivo">Ajuste: agregar</option><option value="ajuste_negativo">Ajuste: descontar</option></select></div></div>
+<div class="grid"><div><label for="move-qty">Cantidad de piezas o porciones</label><input id="move-qty" type="number" inputmode="decimal" step="1" min="1" placeholder="Ej. 20"></div><div><label for="move-note">Nota (opcional)</label><input id="move-note" maxlength="300" placeholder="Ej. Compra proveedor / factura"></div></div>
+<button id="move-save" class="primary full" type="button">Registrar movimiento</button>
+</section>
+<section class="card">
+<h2>3. Qué descuenta cada producto vendido</h2>
+<p class="small">Elige un plato del menú y añade las piezas o porciones que consume. Ejemplo confirmado: MAJJO BIG usa 2 carnes, 1 pan, 2 lonchas de queso y 1 tira de tocineta; la presentación con papas usa además 1 porción de papas. Configura cada presentación y adición por separado.</p>
+<label for="recipe-product">Producto del menú MAJJOS</label><select id="recipe-product"></select>
+<div id="recipe-info" class="info" style="margin-top:12px"></div>
+<div id="recipe-rows"></div>
+<div class="grid"><div><label for="recipe-item">Preparado que se descuenta</label><select id="recipe-item"></select></div><div><label for="recipe-qty">Cantidad por cada producto vendido</label><input id="recipe-qty" type="number" step="1" min="1" inputmode="decimal" placeholder="Ej. 2"></div></div>
+<button id="recipe-save" class="primary full" type="button">Guardar consumo por plato</button>
+<div class="block"><label for="copy-from">Copiar receta de otra presentación</label><select id="copy-from"></select><button id="copy-recipe" type="button" class="outline full">Copiar receta (si está vacía)</button><p class="small">Puedes copiar la versión sin papas y agregar una porción de papa a la otra.</p></div>
+<div class="block"><label><input type="checkbox" id="recipe-exempt">No descontar existencias para este plato (solo si realmente no corresponde)</label><button class="outline full" type="button" id="save-exempt">Guardar excepción</button><p class="small">Úsalo únicamente si el producto realmente no utiliza ningún insumo controlado.</p></div>
+</section>
+<section class="card"><h2>Alertas de stock bajo</h2><div id="low-list" class="small"></div></section>
+<section class="card"><h2>Últimos movimientos</h2><div id="movement-list"></div></section>
+</div>
+</main>
+<script>
+'use strict';
+const URL='https://ytzwtawidgvterrselkd.supabase.co';
+const KEY='sb_publishable_9HnDHalyoRhcNllJgtRewQ_-F8ydzGZ';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'');
+const fmt=n=>new Intl.NumberFormat('es-CO',{maximumFractionDigits:3}).format(Number(n)||0);
+let db=null;
+const SESSION_KEY='majjos-personal-sesion-v2';
+let starting=false;
+async function loadSupabaseSdk(){
+ if(window.supabase?.createClient)return;
+ const candidates=[
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+  'https://unpkg.com/@supabase/supabase-js@2',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
+ ];
+ for(const url of candidates){
+  try{
+   await new Promise((resolve,reject)=>{
+    const el=document.createElement('script');
+    let finished=false;
+    const timer=setTimeout(()=>finish(new Error('Tiempo de carga agotado')),6500);
+    function finish(error){if(finished)return;finished=true;clearTimeout(timer);el.onload=null;el.onerror=null;if(error){el.remove();reject(error)}else resolve()}
+    el.src=url;el.async=true;
+    el.onload=()=>finish();el.onerror=()=>finish(new Error('No respondió '+new window.URL(url).hostname));
+    document.head.appendChild(el);
+   });
+   if(window.supabase?.createClient)return;
+  }catch(err){/* probar el siguiente servidor */}
+ }
+ throw new Error('No se pudo cargar la conexión de Supabase. Verifica internet y vuelve a intentarlo');
+}
+function displayAccessError(error){
+ $('app').hidden=true;
+ msg('No se pudo abrir Inventario: '+(error?.message||String(error)),true);
+ $('retry-access').hidden=false;
+}
+async function startInventory(){
+ if(starting)return;
+ starting=true;
+ $('retry-access').hidden=true;
+ msg('Comprobando acceso…');
+ const timeout=setTimeout(()=>{if(starting)msg('La conexión está tardando. Comprueba internet; si continúa, pulsa Reintentar conexión.',true)},13000);
+ try{
+  await loadSupabaseSdk();
+  db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,storageKey:SESSION_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const {data,error}=await db.auth.getUser();
+  if(error||!data?.user)throw new Error('No hay sesión válida. Regresa a MAJJOS Personal e ingresa como Administrador');
+  const p=await db.from('majjos_staff').select('rol,activo').eq('user_id',data.user.id).maybeSingle();
+  if(p.error)throw p.error;
+  if(!p.data?.activo||p.data.rol!=='administrador')throw new Error('Esta pantalla es exclusiva del Administrador');
+  $('app').hidden=false;
+  await load(true);
+ }catch(e){displayAccessError(e)}
+ finally{clearTimeout(timeout);starting=false}
+}
+$('retry-access').addEventListener('click',startInventory);
+window.addEventListener('error',e=>{
+ if(!starting&&$('app').hidden){displayAccessError(new Error('Error de página: '+e.message))}
+});
+window.addEventListener('unhandledrejection',e=>{
+ if(!starting&&$('app').hidden){displayAccessError(e.reason||new Error('Error inesperado'))}
+});
+let insumos=[],recetas=[],exentos=[],config=[],movs=[],productos=[],editId=null,selectedProduct='',busy=false;
+function msg(t,error=false){$('message').textContent=t;$('message').className=error?'error':'';}
+function add(tag,text,cl){const e=document.createElement(tag);e.textContent=esc(text);if(cl)e.className=cl;return e;}
+function option(value,text){const o=document.createElement('option');o.value=value;o.textContent=text;return o;}
+function selectOptions(id,rows,textFn,prev){const e=$(id);e.replaceChildren();for(const x of rows)e.append(option(x.id,textFn(x)));if(prev&&rows.some(x=>x.id===prev))e.value=prev;}
+function productLabel(p){return p.name}
+function currentRecipe(){return recetas.filter(r=>r.producto_id===selectedProduct)}
+function isExempt(id){return exentos.some(x=>x.producto_id===id)}
+function covered(p){return isExempt(p.id)||recetas.some(r=>r.producto_id===p.id)}
+function active(){return Boolean(config[0]?.activo)}
+function showBusy(flag){busy=flag;$('app').classList.toggle('busy',busy);}
+async function rpc(name,args,success){if(busy)return;showBusy(true);msg('Guardando cambios…');try{const {data,error}=await db.rpc(name,args);if(error)throw error;await load(false);msg(success||'Guardado correctamente');return data;}catch(e){msg('No se guardó: '+e.message,true);}finally{showBusy(false);}}
+async function load(first=false){
+ const oldProduct=selectedProduct,oldMove=$('move-item').value,oldRecipeItem=$('recipe-item').value,oldCopy=$('copy-from').value;
+ const sources=[
+ db.from('majjos_inv_insumos').select('id,nombre,unidad,cantidad_actual,minimo,activo').order('nombre'),
+ db.from('majjos_inv_recetas').select('producto_id,insumo_id,cantidad'),
+ db.from('majjos_inv_exentos').select('producto_id'),
+ db.from('majjos_inv_config').select('activo').eq('id',1),
+ db.from('majjos_inv_movimientos').select('id,insumo_id,tipo,delta,antes,despues,nota,creado_en').order('id',{ascending:false}).limit(40),
+ db.from('products').select('id,name,active').eq('active',true).order('name')
+ ];
+ const results=await Promise.all(sources);
+ const failed=results.find(r=>r.error);if(failed)throw failed.error;
+ [insumos,recetas,exentos,config,movs,productos]=results.map(r=>r.data||[]);
+ selectedProduct=productos.some(x=>x.id===oldProduct)?oldProduct:productos[0]?.id||'';
+ selectOptions('move-item',insumos,x=>x.nombre+' ('+x.unidad+')',oldMove);
+ selectOptions('recipe-item',insumos,x=>x.nombre+' ('+x.unidad+')',oldRecipeItem);
+ selectOptions('recipe-product',productos,productLabel,selectedProduct);
+ selectOptions('copy-from',productos,productLabel,oldCopy);
+ render();if(first)msg('Conectado con Supabase. Solo Administrador.');
+}
+function render(){
+ const enabled=active(),faltantes=productos.filter(p=>!covered(p));
+ $('flag').textContent=enabled?'Descuento ACTIVO':'Descuento DESACTIVADO';$('flag').className='pill '+(enabled?'on':'off');
+ $('toggle').textContent=enabled?'Desactivar descuento automático':'Activar descuento automático';
+ $('coverage').textContent='Productos configurados: '+(productos.length-faltantes.length)+' de '+productos.length+'. Preparados: '+insumos.length+'.';
+ $('pending').textContent=faltantes.length?('Faltan recetas o excepciones: '+faltantes.slice(0,7).map(x=>x.name).join(', ')+(faltantes.length>7?'…':'')):'Todos los productos activos tienen receta o excepción.';
+ const lista=$('item-list');lista.replaceChildren();
+ if(!insumos.length)lista.append(add('p','No hay preparados todavía. Puedes crear el primero aquí.','small'));
+ for(const s of insumos){const row=add('div','','row'),left=add('div');left.append(add('strong',s.nombre),add('small',fmt(s.cantidad_actual)+' '+s.unidad+' · Mínimo '+fmt(s.minimo)));if(Number(s.minimo)>0&&Number(s.cantidad_actual)<=Number(s.minimo))left.append(add('small','⚠ Stock bajo','warn'));const button=add('button','Editar','outline');button.type='button';button.onclick=()=>{editId=s.id;$('item-name').value=s.nombre;$('item-unit').value=s.unidad;$('item-unit').disabled=true;$('item-min').value=s.minimo;$('item-save').textContent='Guardar cambios';$('item-cancel').hidden=false;$('item-name').focus();window.scrollTo({top:0,behavior:'smooth'});};row.append(left,button);lista.append(row);}
+ renderRecipe();
+ const lows=insumos.filter(x=>Number(x.minimo)>0&&Number(x.cantidad_actual)<=Number(x.minimo));$('low-list').replaceChildren();
+ if(!lows.length)$('low-list').append(add('p','No hay alertas según los mínimos configurados.'));
+ else lows.forEach(x=>$('low-list').append(add('p','⚠ '+x.nombre+': '+fmt(x.cantidad_actual)+' '+x.unidad+' (mínimo '+fmt(x.minimo)+')','warn')));
+ const movements=$('movement-list');movements.replaceChildren();
+ if(!movs.length)movements.append(add('p','Todavía no hay movimientos registrados.','small'));
+ for(const m of movs){const item=insumos.find(x=>x.id===m.insumo_id),line=add('div','','row'),label=add('div');const d=new Date(m.creado_en).toLocaleString('es-CO',{timeZone:'America/Bogota',dateStyle:'short',timeStyle:'short'});label.append(add('strong',(item?.nombre||'Preparado')+' · '+m.tipo.replaceAll('_',' ')),add('small',d+' · '+fmt(m.antes)+' → '+fmt(m.despues)+(m.nota?' · '+m.nota:'')));line.append(label,add('strong',(Number(m.delta)>0?'+':'')+fmt(m.delta)+' '+(item?.unidad||''),Number(m.delta)<0?'bad':'success'));movements.append(line);}
+}
+function renderRecipe(){
+ const rows=currentRecipe(),ex=isExempt(selectedProduct),i=$('recipe-info');
+ i.textContent=ex?'Plato excluido: no descontará inventario.':rows.length?'Ficha configurada: '+rows.length+' productos preparados por plato vendido.':'Sin ficha: agrega los preparados que consume antes de activar el inventario.';
+ $('recipe-exempt').checked=ex;
+ const target=$('recipe-rows');target.replaceChildren();
+ for(const r of rows){const item=insumos.find(x=>x.id===r.insumo_id),row=add('div','','row'),label=add('div');label.append(add('strong',item?.nombre||'Preparado'),add('small',fmt(r.cantidad)+' '+(item?.unidad||'' )+' por producto vendido'));
+ const b=add('button','Quitar','danger');b.type='button';b.onclick=()=>{if(confirm('¿Quitar este insumo de la receta?'))rpc('majjos_inv_definir_receta',{p_producto:selectedProduct,p_insumo:r.insumo_id,p_cantidad:0},'Preparado retirado de la ficha');};row.append(label,b);target.append(row);}
+}
+$('back').onclick=()=>{window.location.assign('./')};
+$('recipe-product').onchange=e=>{selectedProduct=e.target.value;renderRecipe();};
+$('item-save').onclick=async()=>{
+ const nombre=$('item-name').value.trim(),unidad=$('item-unit').value,minimo=Number($('item-min').value);
+ if(!nombre||!Number.isInteger(minimo)||minimo<0){msg('Completa el nombre y mínimo correctamente',true);return;}
+ const data=await rpc('majjos_inv_guardar_insumo',{p_id:editId,p_nombre:nombre,p_unidad:unidad,p_minimo:minimo},'Preparado guardado');
+ if(data)resetEdit();
+};
+function resetEdit(){editId=null;$('item-name').value='';$('item-unit').disabled=false;$('item-unit').value='unidad';$('item-min').value='0';$('item-save').textContent='Guardar preparado';$('item-cancel').hidden=true;}
+$('item-cancel').onclick=resetEdit;
+$('move-save').onclick=async()=>{
+ const item=$('move-item').value,tipo=$('move-type').value,cantidad=Number($('move-qty').value),nota=$('move-note').value;
+ if(!item||!Number.isInteger(cantidad)||cantidad<=0){msg('Selecciona insumo e ingresa una cantidad mayor que cero',true);return;}
+ const title=insumos.find(x=>x.id===item)?.nombre||'insumo';
+ if(!confirm('¿Registrar '+tipo.replaceAll('_',' ')+' de '+fmt(cantidad)+' para '+title+'?'))return;
+ const data=await rpc('majjos_inv_movimiento_manual',{p_insumo:item,p_tipo:tipo,p_cantidad:cantidad,p_nota:nota},'Movimiento registrado');
+ if(data){$('move-qty').value='';$('move-note').value='';}
+};
+$('recipe-save').onclick=()=>{
+ const producto=selectedProduct,insumo=$('recipe-item').value,cantidad=Number($('recipe-qty').value);
+ if(!producto||!insumo||!Number.isInteger(cantidad)||cantidad<=0){msg('Selecciona producto, insumo y cantidad por unidad',true);return;}
+ rpc('majjos_inv_definir_receta',{p_producto:producto,p_insumo:insumo,p_cantidad:cantidad},'Ficha de consumo actualizada');
+};
+$('copy-recipe').onclick=()=>{
+ const origen=$('copy-from').value,destino=selectedProduct;
+ if(!origen||!destino||origen===destino){msg('Selecciona dos productos distintos',true);return;}
+ if(!confirm('¿Copiar receta al producto seleccionado? Solo funciona si está vacía.'))return;
+ rpc('majjos_inv_copiar_receta',{p_origen:origen,p_destino:destino},'Receta copiada. Revisa si debes añadir papas u otros ingredientes');
+};
+$('save-exempt').onclick=()=>{
+ if(!selectedProduct)return;const exento=$('recipe-exempt').checked;
+ if(exento&&!confirm('¿Confirmas que este producto NO consume insumos controlados?'))return;
+ rpc('majjos_inv_marcar_exento',{p_producto:selectedProduct,p_exento:exento},'Excepción actualizada');
+};
+$('toggle').onclick=()=>{
+ const next=!active();
+ if(next){const faltan=productos.filter(p=>!covered(p));if(faltan.length){msg('Aún faltan '+faltan.length+' productos por configurar. Revisa la lista de arriba.',true);return;}
+ if(!confirm('¿ACTIVAR el descuento automático? Desde ahora, al cobrar se descontará stock y se bloquearán cobros sin existencias suficientes. Las ventas anteriores no se descuentan.'))return;
+ }else if(!confirm('¿DESACTIVAR descuento de inventario? Las nuevas ventas dejarán de descontar hasta volver a activarlo.'))return;
+ rpc('majjos_inv_activar',{p_activar:next},next?'Inventario activo: las próximas ventas descontarán insumos al cobrar':'Inventario desactivado');
+};
+startInventory();
+</script>
+</body>
+</html>
