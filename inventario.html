@@ -62,7 +62,7 @@
 </main>
 <script>
 'use strict';
-const URL='https://ytzwtawidgvterrselkd.supabase.co';
+const SUPABASE_PROJECT_URL='https://ytzwtawidgvterrselkd.supabase.co';
 const KEY='sb_publishable_9HnDHalyoRhcNllJgtRewQ_-F8ydzGZ';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'');
@@ -106,7 +106,7 @@ async function startInventory(){
  const timeout=setTimeout(()=>{if(starting)msg('La conexión está tardando. Comprueba internet; si continúa, pulsa Reintentar conexión.',true)},13000);
  try{
   await loadSupabaseSdk();
-  db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,storageKey:SESSION_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  db=window.supabase.createClient(SUPABASE_PROJECT_URL,KEY,{auth:{storage:window.sessionStorage,storageKey:SESSION_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const {data,error}=await db.auth.getUser();
   if(error||!data?.user)throw new Error('No hay sesión válida. Regresa a MAJJOS Personal e ingresa como Administrador');
   const p=await db.from('majjos_staff').select('rol,activo').eq('user_id',data.user.id).maybeSingle();
