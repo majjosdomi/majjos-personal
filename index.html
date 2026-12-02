@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171717">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <title>MAJJOS | Personal · Acceso seguro</title>
 <style>
 :root{--black:#171717;--white:#fffaf0;--paper:#f7f5f1;--orange:#e87524;--gold:#f2ad00;--ink:#252525;--line:#e8e0d5;--green:#157b4c;--brown:#a96217}
@@ -70,6 +73,7 @@
     </div>
     <div id="caja-home" hidden>
       <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px" hidden>📊 Ventas del día e historial</button>
+      <button type="button" id="open-inventory" class="outline" style="width:100%;margin-bottom:15px" hidden>📦 Inventario de productos</button>
       <h2>Pedidos pendientes de cobro</h2><div id="cash-orders"></div>
     </div>
     <p id="home-status" class="status" role="status"></p><button id="refresh" class="outline">⟳ Actualizar</button>
@@ -210,7 +214,8 @@ function clearPrivateScreen(){
   requestToken++;
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
   bill=null;closure=null;historyRows=[];monthlyRows=[];monthlyQueryMonth='';configEdit=null;
-  $('admin-monthly').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
+  $('admin-monthly').hidden=true;
+  $('open-inventory').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
   $('print-monthly').disabled=true;status('monthly-status','');
   $('active-user').textContent='';$('role-title').firstChild.textContent='PERSONAL';
   $('admin-closure').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
@@ -252,6 +257,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('admin-closure').hidden=role!=='administrador';
   $('admin-monthly').hidden=role!=='administrador';
   $('open-history').hidden=role!=='administrador';
+  $('open-inventory').hidden=role!=='administrador';
   $('history-title').textContent='Historial y cierre diario';
   $('open-history').textContent='📊 Ventas del día, historial y cierre diario';
   show('home');await refreshHome();
@@ -910,6 +916,7 @@ function wire(){
   $('cart-open').addEventListener('click',()=>{renderCart();status('save-status','');$('cart-modal').hidden=false});
   $('close-cart').addEventListener('click',()=>$('cart-modal').hidden=true);$('keep-adding').addEventListener('click',()=>$('cart-modal').hidden=true);$('save-items').addEventListener('click',saveOrder);$('print-kitchen').addEventListener('click',printKitchen);$('confirm-kitchen').addEventListener('click',confirmKitchen);
   $('open-history').addEventListener('click',openHistory);
+$('open-inventory').addEventListener('click',()=>{if(role==='administrador')location.assign('./inventario.html')});
   $('back-history').addEventListener('click',()=>{show('home');refreshHome()});
   $('history-refresh').addEventListener('click',refreshHistory);
   $('history-date').addEventListener('change',()=>{historyLoadedDate='';$('close-day').disabled=true;renderClosurePreview();status('close-status','Selecciona «Consultar ventas» para cargar la fecha elegida.');});
