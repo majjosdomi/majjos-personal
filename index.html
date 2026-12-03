@@ -153,9 +153,9 @@
       <h2 style="margin-top:0">🎁 Club MAJJOS</h2>
       <div id="club-bill-member" aria-live="polite"></div>
       <div id="club-bill-form" hidden>
-        <label for="club-phone">Celular de socio (opcional)</label>
-        <div class="club-inputrow"><input id="club-phone" class="field" type="tel" autocomplete="off" maxlength="17" placeholder="3001234567"><button id="club-bill-link" type="button" class="primary">Vincular</button></div>
-        <button id="club-use-delivery-phone" type="button" class="outline club-full" hidden>Usar teléfono del domicilio</button>
+        <p class="muted tiny">Solicita el código de socio o búscalo en el mensaje de WhatsApp del pedido.</p>
+        <label for="club-socio-id">Código de socio (opcional)</label>
+        <div class="club-inputrow"><input id="club-socio-id" class="field" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="MJ-12AB34CD"><button id="club-bill-link" type="button" class="primary">Vincular</button></div>
       </div>
       <div class="club-stack">
         <button id="club-bill-unlink" type="button" class="outline" hidden>Quitar cuenta vinculada</button>
@@ -216,7 +216,7 @@
     </div>
     <div id="club-member-card" class="card">
       <h2>Consultar socio</h2>
-      <label for="club-member-phone">Celular del socio</label><input id="club-member-phone" class="field" type="tel" autocomplete="off" maxlength="17" placeholder="3001234567">
+      <label for="club-member-id">Código del socio</label><input id="club-member-id" class="field" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="MJ-12AB34CD">
       <button id="club-member-find" type="button" class="outline club-full">Buscar cuenta</button>
       <p id="club-member-status" class="status" role="status"></p><div id="club-member-result"></div>
     </div>
@@ -1036,7 +1036,7 @@ const clubOps=(()=>{
  const isAdmin=()=>!!user&&role==='administrador';
  const cfgFields='id,activo,pesos_por_punto,puntos_bienvenida,vigencia_dias,vigencia_canje_minutos';
  const pts=n=>new Intl.NumberFormat('es-CO',{maximumFractionDigits:0}).format(Number(n)||0)+' puntos';
- const phone=v=>{let p=str(v).trim().replace(/[\s()\-]/g,'');if(p.startsWith('+57'))p=p.slice(3);else if(p.length===12&&p.startsWith('57'))p=p.slice(2);if(!/^3\d{9}$/.test(p))throw Error('Escribe un celular colombiano válido de 10 dígitos.');return '+57'+p};
+ const memberCode=v=>{let c=str(v).trim().toUpperCase().replace(/[\s-]/g,'');if(/^[0-9A-F]{8}$/.test(c))c='MJ'+c;if(!/^MJ[0-9A-F]{8}$/.test(c))throw Error('Escribe un código de socio válido, por ejemplo MJ-12AB34CD.');return 'MJ-'+c.slice(2)};
  const validDate=v=>v&&Number.isFinite(new Date(v).getTime())?colombiaDateTime(v):'—';
  const read=r=>{if(r.error)throw r.error;return r.data};
  const rpc=async(name,args)=>read(await db.rpc(name,args));
@@ -1055,8 +1055,8 @@ const clubOps=(()=>{
   generation++;billSeq++;redeemSeq++;adminSeq++;memberSeq++;
   billState=null;billConfig=null;billLoading=false;linkBusy=false;billBalance=null;redeemBusy=false;validated=null;redeemOrder=null;delivered=null;adminBusy=false;memberBusy=false;config=null;rewards=[];products=[];editReward=null;
   $('club-bill').hidden=true;$('club-open-redeem').hidden=true;$('club-open-admin').hidden=true;
-  $('club-phone').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
-  $('club-admin-rewards').replaceChildren();$('club-member-result').replaceChildren();$('club-member-phone').value='';
+  $('club-socio-id').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
+  $('club-admin-rewards').replaceChildren();$('club-member-result').replaceChildren();$('club-member-id').value='';
   for(const id of ['club-rate','club-welcome','club-days','club-minutes','club-reward-name','club-reward-points','club-reward-order'])$(id).value='';
   $('club-reward-product').replaceChildren();$('club-reward-active').checked=false;
   for(const id of ['club-bill-status','club-redeem-status','club-admin-status','club-member-status'])status(id,'');
@@ -1072,16 +1072,15 @@ const clubOps=(()=>{
   $('club-bill-unlink').hidden=!linked||!open;
   $('club-bill-retry').hidden=open||!linked||billState?.acreditado===true||!billState?.error;
   $('club-bill-redeem').hidden=o.estado!=='cobrado'||!['mesa','para_llevar'].includes(o.tipo);
-  $('club-use-delivery-phone').hidden=!(open&&o.tipo==='domicilio'&&o.telefono_cliente&&billConfig?.activo===true&&!billLoading);
   $('club-bill-link').disabled=linkBusy||charging||billLoading;
   $('club-bill-unlink').disabled=linkBusy||charging||billLoading;
   $('club-bill-retry').disabled=linkBusy||billLoading;
   $('club-bill-redeem').disabled=charging||linkBusy;
-  $('club-phone').disabled=linkBusy||charging||billLoading;
+  $('club-socio-id').disabled=linkBusy||charging||billLoading;
   if(billLoading){area.append(make('p','muted tiny','Consultando el Club…'));return}
   if(linked){
    area.append(make('strong','club-highlight','Socio: '+str(billState.nombre||'Cuenta verificada')));
-   if(billState.celular)area.append(make('p','muted tiny','Celular: '+str(billState.celular)));
+   if(billState.codigo_socio)area.append(make('p','muted tiny','Código: '+str(billState.codigo_socio)));
    if(open&&billBalance!==null)area.append(make('p','muted tiny','Saldo disponible: '+pts(billBalance)));
    if(!open){
     if(billState.acreditado===true){area.append(make('p','ok','✓ '+pts(billState.puntos_acreditados)+' acreditados.'));if(billState.monto_elegible!=null)area.append(make('p','tiny muted','Consumo elegible: '+money(billState.monto_elegible)))}
@@ -1094,7 +1093,7 @@ const clubOps=(()=>{
   if(billConfig?.activo!==true&&!linked&&open&&!billLoading)card.hidden=true;
  }
  async function beginBill(o){
-  const own=owner(),seq=++billSeq,id=o.id;billState=null;billConfig=null;billBalance=null;billLoading=true;linkBusy=false;$('club-phone').value='';status('club-bill-status','');showBill();
+  const own=owner(),seq=++billSeq,id=o.id;billState=null;billConfig=null;billBalance=null;billLoading=true;linkBusy=false;$('club-socio-id').value='';status('club-bill-status','');showBill();
   if(!isStaff())return;
   const [c,s]=await Promise.allSettled([getCfg(),rpc('majjos_club_estado_pedido',{p_pedido:id})]);
   if(!validBill(own,seq,id))return;
@@ -1116,18 +1115,18 @@ const clubOps=(()=>{
  async function bind(unlink=false){
   if(!isStaff()||linkBusy||charging||billLoading||!bill||bill.order.estado!=='abierto')return;
   if(!unlink&&billConfig?.activo!==true)return;
-  let tel='';
-  try{if(!unlink)tel=phone($('club-phone').value)}catch(e){status('club-bill-status',e.message,true);return}
+  let codigo='';
+  try{if(!unlink)codigo=memberCode($('club-socio-id').value)}catch(e){status('club-bill-status',e.message,true);return}
   if(unlink&&!confirm('¿Quitar la cuenta Club de este pedido?'))return;
   if(!unlink&&billState?.vinculado===true&&!confirm('¿Cambiar la cuenta de socio vinculada a este pedido? Los puntos irán solo a la nueva cuenta.'))return;
   const own=owner(),n=++billSeq,id=bill.order.id;lockLink(true);status('club-bill-status','Verificando cuenta…');
   try{
-   const result=await rpc('majjos_club_vincular_pedido',{p_pedido:id,p_celular:tel});
+   const result=await rpc('majjos_club_vincular_socio',{p_pedido:id,p_codigo_socio:codigo});
    if(!validBill(own,n,id))return;
    if((!unlink&&result?.vinculado!==true)||(unlink&&result?.vinculado===true))throw Error('No se confirmó el cambio de cuenta');
-   billState={...result,vinculado:result?.vinculado===true,celular:result?.vinculado===true?tel:null};
+   billState={...result,vinculado:result?.vinculado===true,codigo_socio:result?.vinculado===true?codigo:null};
    billBalance=result?.puntos_disponibles??null;
-   $('club-phone').value='';
+   $('club-socio-id').value='';
    showBill();status('club-bill-status',unlink?'Cuenta desvinculada.':'Cuenta vinculada. Los puntos se calculan al registrar el cobro.');
   }catch(e){if(validBill(own,n,id)){const message='No se confirmó el cambio de cuenta: '+formatError(e)+'. Verifica la cuenta vinculada antes de cobrar.';try{const data=await rpc('majjos_club_estado_pedido',{p_pedido:id});if(validBill(own,n,id)){billState=data;billBalance=null;showBill()}}catch{}if(validBill(own,n,id))status('club-bill-status',message,true)}}
   finally{if(validBill(own,n,id))lockLink(false)}
@@ -1268,15 +1267,15 @@ const clubOps=(()=>{
  }
  async function findMember(){
   if(!isAdmin()||memberBusy)return;
-  let tel;try{tel=phone($('club-member-phone').value)}catch(e){status('club-member-status',e.message,true);return}
+  let codigo;try{codigo=memberCode($('club-member-id').value)}catch(e){status('club-member-status',e.message,true);return}
   const own=owner(),n=++memberSeq;memberBusy=true;$('club-member-find').disabled=true;$('club-member-result').replaceChildren();status('club-member-status','Buscando socio…');
   const live=()=>still(own)&&isAdmin()&&n===memberSeq&&!$('club-admin-page').hidden;
   try{
-   const member=read(await db.from('majjos_club_socios').select('id,nombre,celular,activo,registrado_en').eq('celular',tel).maybeSingle());
-   if(!live())return;if(!member){status('club-member-status','No se encontró una cuenta con ese celular.');return}
+   const member=read(await db.from('majjos_club_socios').select('id,nombre,codigo_socio,activo,registrado_en').eq('codigo_socio',codigo).maybeSingle());
+   if(!live())return;if(!member){status('club-member-status','No se encontró una cuenta con ese código.');return}
    const result=await Promise.all([db.from('majjos_club_puntos').select('origen,puntos_otorgados,puntos_restantes,obtenido_en,vence_en').eq('socio_id',member.id).order('obtenido_en',{ascending:false}).limit(30),db.from('majjos_club_canjes').select('nombre_premio,puntos,estado,creado_en,vence_en,entregado_en').eq('socio_id',member.id).order('creado_en',{ascending:false}).limit(30)]);
    if(!live())return;const lots=read(result[0])||[],canjes=read(result[1])||[],a=$('club-member-result');
-   a.append(make('h3','',member.nombre),make('p','muted tiny',member.celular+' · '+(member.activo?'Cuenta activa':'Cuenta inactiva')+' · Registro '+validDate(member.registrado_en)),make('h3','','Últimos lotes de puntos'));
+   a.append(make('h3','',member.nombre),make('p','muted tiny',member.codigo_socio+' · '+(member.activo?'Cuenta activa':'Cuenta inactiva')+' · Registro '+validDate(member.registrado_en)),make('h3','','Últimos lotes de puntos'));
    if(!lots.length)a.append(make('p','muted tiny','Sin lotes de puntos.'));
    for(const p of lots)a.append(make('p','club-record tiny',p.origen+' · '+pts(p.puntos_otorgados)+' otorgados · '+(new Date(p.vence_en).getTime()<=Date.now()?'Vencidos':pts(p.puntos_restantes)+' restantes (incluye posibles reservas)')+' · vence '+validDate(p.vence_en)));
    a.append(make('h3','','Últimos canjes'));
@@ -1286,10 +1285,9 @@ const clubOps=(()=>{
   }catch(e){if(live())status('club-member-status','No se pudo consultar: '+formatError(e),true)}
   finally{if(n===memberSeq&&still(own)){memberBusy=false;$('club-member-find').disabled=false}}
  }
- function leaveAdmin(){if(adminBusy)return;adminSeq++;memberSeq++;memberBusy=false;$('club-member-find').disabled=false;$('club-member-phone').value='';$('club-member-result').replaceChildren();show('home');refreshHome()}
+ function leaveAdmin(){if(adminBusy)return;adminSeq++;memberSeq++;memberBusy=false;$('club-member-find').disabled=false;$('club-member-id').value='';$('club-member-result').replaceChildren();show('home');refreshHome()}
  function wire(){
   $('club-bill-link').onclick=()=>bind();$('club-bill-unlink').onclick=()=>bind(true);
-  $('club-use-delivery-phone').onclick=()=>{if(bill?.order.tipo==='domicilio'){$('club-phone').value=bill.order.telefono_cliente||'';$('club-phone').focus()}};
   $('club-bill-retry').onclick=retry;$('club-bill-redeem').onclick=()=>openRedeem(bill?.order);
   $('club-open-redeem').onclick=()=>openRedeem();$('club-back-redeem').onclick=leaveRedeem;$('club-validate').onclick=validateCode;
   $('club-code').addEventListener('input',()=>{if(validated||delivered){validated=null;delivered=null;renderRedeem()}});
