@@ -160,7 +160,7 @@
       <div class="club-stack">
         <button id="club-bill-unlink" type="button" class="outline" hidden>Quitar cuenta vinculada</button>
         <button id="club-bill-retry" type="button" class="outline" hidden>Reintentar solo acreditación</button>
-        <button id="club-bill-redeem" type="button" class="outline" hidden>Canjear premio junto a este pedido cobrado</button>
+        <button id="club-bill-redeem" type="button" class="outline" hidden>Canjear premio presencial junto a este pedido cobrado</button>
       </div>
       <p id="club-bill-status" class="status" role="status"></p>
     </div>
@@ -182,7 +182,7 @@
       <div id="club-redeem-result" aria-live="polite"></div>
       <div id="club-redeem-actions" class="club-stack"></div>
       <p class="muted tiny">El premio no se registra como un producto vendido. Confirma solo cuando se entregue; Supabase descuenta los puntos y el inventario si está activo.</p>
-      <p class="muted tiny">Para un premio a domicilio sin otros productos, falta habilitar el cobro independiente del transporte. No registres un producto ficticio.</p>
+      <p class="muted tiny">Los premios deben entregarse al cliente en el local físico MAJJOS. No se envían a domicilio, ni siquiera junto a una compra.</p>
     </div>
   </div>
   <div id="club-admin-page" class="page" hidden>
@@ -191,7 +191,7 @@
     <p id="club-admin-status" class="status" role="status"></p>
     <div class="card">
       <div class="title-row"><h2 style="margin:0">Estado del club</h2><span id="club-admin-flag" class="pill">Consultando…</span></div>
-      <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de SMS, caja, canjes, domicilio y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
+      <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de SMS, caja, canjes presenciales y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
       <button id="club-toggle" type="button" class="outline club-full" disabled>Activar / pausar</button>
     </div>
     <div class="card">
@@ -200,7 +200,7 @@
       <label for="club-welcome">Puntos de bienvenida</label><input id="club-welcome" type="number" min="0" step="1" inputmode="numeric" class="field">
       <div class="fields"><div><label for="club-days">Vigencia de puntos (días)</label><input id="club-days" type="number" min="1" step="1" inputmode="numeric" class="field"></div>
       <div><label for="club-minutes">Vigencia del código (minutos)</label><input id="club-minutes" type="number" min="1" step="1" inputmode="numeric" class="field"></div></div>
-      <p class="muted tiny">Los domicilios y los productos en promoción no generan puntos. Un pedido solo puede pertenecer a un socio. Los vencimientos previos se conservan.</p>
+      <p class="muted tiny">El costo del domicilio y los productos en promoción no generan puntos. Los pedidos a domicilio sí pueden acumular puntos por sus productos elegibles. Un pedido solo puede pertenecer a un socio. Los vencimientos previos se conservan.</p>
       <button id="club-config-save" class="primary club-full" type="button" disabled>Guardar reglas</button>
     </div>
     <div class="card">
@@ -1071,7 +1071,7 @@ const clubOps=(()=>{
   $('club-bill-form').hidden=!open||billConfig?.activo!==true||billLoading;
   $('club-bill-unlink').hidden=!linked||!open;
   $('club-bill-retry').hidden=open||!linked||billState?.acreditado===true||!billState?.error;
-  $('club-bill-redeem').hidden=o.estado!=='cobrado';
+  $('club-bill-redeem').hidden=o.estado!=='cobrado'||!['mesa','para_llevar'].includes(o.tipo);
   $('club-use-delivery-phone').hidden=!(open&&o.tipo==='domicilio'&&o.telefono_cliente&&billConfig?.activo===true&&!billLoading);
   $('club-bill-link').disabled=linkBusy||charging||billLoading;
   $('club-bill-unlink').disabled=linkBusy||charging||billLoading;
@@ -1154,7 +1154,7 @@ const clubOps=(()=>{
  function renderRedeem(){
   const info=$('club-redeem-result'),actions=$('club-redeem-actions');info.replaceChildren();actions.replaceChildren();
   $('club-code').disabled=redeemBusy;$('club-validate').disabled=redeemBusy;$('club-back-redeem').disabled=redeemBusy;
-  text('club-redeem-context',redeemOrder?'Canje junto al pedido cobrado '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||''):'Canje sin compra · entrega en el local. No se cobra el premio.');
+  text('club-redeem-context',redeemOrder?'Canje junto al pedido cobrado '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||''):'Canje presencial sin compra · entrega únicamente en el local. No se cobra el premio.');
   if(delivered){info.append(make('h3','ok','✓ Premio entregado'),make('p','',delivered.premio||'Premio Club'),make('p','',pts(delivered.puntos_descontados)+' descontados · Saldo: '+pts(delivered.saldo_disponible)));
    actions.append(btn('🧾 Imprimir comprobante del canje',()=>printRedeem(true)),btn('Validar otro código',()=>{delivered=null;validated=null;$('club-code').value='';status('club-redeem-status','');renderRedeem();$('club-code').focus()}));return;}
   if(!validated)return;
@@ -1165,6 +1165,7 @@ const clubOps=(()=>{
  }
  function openRedeem(order=null){
   if(!isStaff()||charging||linkBusy||redeemBusy)return;
+  if(order&&(!['mesa','para_llevar'].includes(order.tipo)||order.estado!=='cobrado'))return;
   redeemSeq++;validated=null;delivered=null;redeemOrder=order?.estado==='cobrado'?{...order}:null;
   $('club-code').value='';status('club-redeem-status','');show('club-redeem-page');renderRedeem();window.scrollTo(0,0);
  }
@@ -1179,8 +1180,9 @@ const clubOps=(()=>{
  }
  async function confirmRedeem(){
   if(!isStaff()||redeemBusy||!validated?.data.listo_para_entregar)return;
+  if(redeemOrder&&!['mesa','para_llevar'].includes(redeemOrder.tipo))return;
   if(new Date(validated.data.vence_en).getTime()<=Date.now()){validated=null;renderRedeem();status('club-redeem-status','El código venció. No entregues el premio.',true);return}
-  if(!confirm('¿Confirmas que estás ENTREGANDO el premio '+validated.data.premio+' al cliente? Se descontarán sus puntos y, si está activo, el inventario. No registres el premio como producto vendido.'))return;
+  if(!confirm('¿Confirmas que estás ENTREGANDO el premio '+validated.data.premio+' al cliente? Se descontarán sus puntos y, si está activo, el inventario. El cliente debe estar físicamente en el local. No registres el premio como producto vendido.'))return;
   const own=owner(),n=++redeemSeq,v=validated,order=redeemOrder;redeemBusy=true;renderRedeem();status('club-redeem-status','Registrando la entrega…');
   try{
    const result=await rpc('majjos_club_confirmar_entrega',{p_codigo:v.code,p_pedido:order?.id||null});
@@ -1251,7 +1253,7 @@ const clubOps=(()=>{
  function toggle(){
   if(!isAdmin()||adminBusy||!config)return;
   const active=!config.activo;
-  if(!confirm(active?'¿ACTIVAR Club MAJJOS para los clientes? Confirma únicamente si ya probaste los SMS reales, registro, cobros, canjes, seguridad y condiciones.':'¿Pausar nuevos registros, compras y reservas del Club? Los registros existentes no se borran.'))return;
+  if(!confirm(active?'¿ACTIVAR Club MAJJOS para los clientes? Confirma únicamente si ya probaste los SMS reales, registro, cobros, canjes presenciales, seguridad y condiciones.':'¿Pausar nuevos registros, compras y reservas del Club? Los registros existentes no se borran.'))return;
   adminWrite(async()=>{read(await db.from('majjos_club_config').update({activo:active}).eq('id',1).select('id').single())},active?'Club activado.':'Club pausado.');
  }
  function saveReward(){
