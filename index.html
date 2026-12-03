@@ -44,6 +44,26 @@
 .modifier{font-size:12px;color:#8b5e29;display:block;line-height:1.45;margin-top:5px}
 .config-hint{margin:8px 0;color:#777;font-size:13px;line-height:1.4}
 @media(max-width:360px){.config-tools,.extras-grid{grid-template-columns:1fr}}
+/* Club MAJJOS — local styling only */
+.club-full{width:100%;margin-top:9px}
+.club-stack{display:grid;gap:8px;margin-top:10px}
+.club-stack:empty{display:none}
+.club-inputrow{display:flex;align-items:stretch;gap:8px}
+.club-inputrow input{min-width:0;flex:1;margin:0}
+.club-inputrow button{flex:none;min-height:48px;max-width:43%}
+.club-highlight{display:block;color:#8a4105;background:#fff2d8;border-radius:10px;padding:11px;font-size:16px;margin-bottom:10px;overflow-wrap:anywhere}
+.club-notice{background:#fff3db;color:#664209;padding:13px;border:1px solid #efd7a4;border-radius:12px;font-size:13px;line-height:1.5}
+.club-code{font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+.club-record{border:1px solid var(--line);background:#fffaf2;padding:12px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere}
+.club-record p{margin:6px 0}
+.club-record button{min-height:38px;width:100%;margin-top:3px}
+.club-divider{border-top:1px solid var(--line);margin:19px 0}
+.club-check{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.4;margin:12px 0}
+.club-check input{width:20px;height:20px;accent-color:var(--orange);flex:none;margin:0}
+.club-on{background:#d5f2e5;color:#17663e}
+.club-off{background:#fff1ce;color:#79520c}
+#club-bill .status:empty,#club-redeem-status:empty,#club-admin-status:empty,#club-member-status:empty{display:none}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -74,6 +94,8 @@
     <div id="caja-home" hidden>
       <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px" hidden>📊 Ventas del día e historial</button>
       <button type="button" id="open-inventory" class="outline" style="width:100%;margin-bottom:15px" hidden>📦 Inventario de productos</button>
+      <button type="button" id="club-open-redeem" class="outline" style="width:100%;margin-bottom:12px" hidden>🎁 Canjear premio Club MAJJOS</button>
+      <button type="button" id="club-open-admin" class="outline" style="width:100%;margin-bottom:15px" hidden>⭐ Administrar Club MAJJOS</button>
       <h2>Pedidos pendientes de cobro</h2><div id="cash-orders"></div>
     </div>
     <p id="home-status" class="status" role="status"></p><button id="refresh" class="outline">⟳ Actualizar</button>
@@ -127,10 +149,77 @@
   <div id="cash-detail" class="page" hidden>
     <button id="back-cash" class="outline">← Volver a Caja</button><div class="eyebrow" style="margin-top:20px">CAJA</div><h1 id="cash-title">Pedido</h1>
     <div class="card" id="cash-details"></div>
+    <div id="club-bill" class="card" hidden>
+      <h2 style="margin-top:0">🎁 Club MAJJOS</h2>
+      <div id="club-bill-member" aria-live="polite"></div>
+      <div id="club-bill-form" hidden>
+        <label for="club-phone">Celular de socio (opcional)</label>
+        <div class="club-inputrow"><input id="club-phone" class="field" type="tel" autocomplete="off" maxlength="17" placeholder="3001234567"><button id="club-bill-link" type="button" class="primary">Vincular</button></div>
+        <button id="club-use-delivery-phone" type="button" class="outline club-full" hidden>Usar teléfono del domicilio</button>
+      </div>
+      <div class="club-stack">
+        <button id="club-bill-unlink" type="button" class="outline" hidden>Quitar cuenta vinculada</button>
+        <button id="club-bill-retry" type="button" class="outline" hidden>Reintentar solo acreditación</button>
+        <button id="club-bill-redeem" type="button" class="outline" hidden>Canjear premio junto a este pedido cobrado</button>
+      </div>
+      <p id="club-bill-status" class="status" role="status"></p>
+    </div>
+
     <div class="card"><h2>Forma de pago</h2><div class="pay-select"><button class="choice picked" id="pay-cash">Efectivo</button><button class="choice" id="pay-transfer">Transferencia</button></div>
       <p class="muted tiny" id="bill-help">La mesa queda disponible cuando confirmes el cobro. El recibo puede imprimirse antes o después.</p><div class="cash-btns"><button type="button" id="print-bill" class="outline">🧾 Imprimir cuenta / recibo</button><button id="charge" class="primary">✓ Cobrar y liberar mesa</button></div><button id="cancel-order" type="button" class="outline" style="width:100%;margin-top:12px;color:#a13023;border:1px solid #ecc6bb">Cancelar pedido sin cobrar</button>
       <button id="print-cancel" type="button" class="outline" style="width:100%;margin-top:12px" hidden>🖨️ Imprimir aviso de cancelación a cocina</button>
       <p id="cash-status" class="status"></p></div>
+  </div>
+  <div id="club-redeem-page" class="page" hidden>
+    <button id="club-back-redeem" type="button" class="outline">← Volver</button>
+    <div class="eyebrow" style="margin-top:20px">CLUB MAJJOS · CAJA</div><h1>Canjear premio</h1>
+    <div class="card">
+      <p id="club-redeem-context" class="club-notice"></p>
+      <label for="club-code">Código del cliente</label>
+      <input id="club-code" class="field club-code" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="10 caracteres">
+      <button id="club-validate" type="button" class="primary club-full">Validar código</button>
+      <p id="club-redeem-status" class="status" role="status"></p>
+      <div id="club-redeem-result" aria-live="polite"></div>
+      <div id="club-redeem-actions" class="club-stack"></div>
+      <p class="muted tiny">El premio no se registra como un producto vendido. Confirma solo cuando se entregue; Supabase descuenta los puntos y el inventario si está activo.</p>
+      <p class="muted tiny">Para un premio a domicilio sin otros productos, falta habilitar el cobro independiente del transporte. No registres un producto ficticio.</p>
+    </div>
+  </div>
+  <div id="club-admin-page" class="page" hidden>
+    <button id="club-back-admin" type="button" class="outline">← Volver a Administración</button>
+    <div class="eyebrow" style="margin-top:20px">ADMINISTRADOR · FIDELIZACIÓN</div><h1>Club MAJJOS</h1>
+    <p id="club-admin-status" class="status" role="status"></p>
+    <div class="card">
+      <div class="title-row"><h2 style="margin:0">Estado del club</h2><span id="club-admin-flag" class="pill">Consultando…</span></div>
+      <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de SMS, caja, canjes, domicilio y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
+      <button id="club-toggle" type="button" class="outline club-full" disabled>Activar / pausar</button>
+    </div>
+    <div class="card">
+      <h2>Reglas de puntos</h2>
+      <label for="club-rate">Pesos colombianos por 1 punto</label><input id="club-rate" type="number" min="1" step="1" inputmode="numeric" class="field">
+      <label for="club-welcome">Puntos de bienvenida</label><input id="club-welcome" type="number" min="0" step="1" inputmode="numeric" class="field">
+      <div class="fields"><div><label for="club-days">Vigencia de puntos (días)</label><input id="club-days" type="number" min="1" step="1" inputmode="numeric" class="field"></div>
+      <div><label for="club-minutes">Vigencia del código (minutos)</label><input id="club-minutes" type="number" min="1" step="1" inputmode="numeric" class="field"></div></div>
+      <p class="muted tiny">Los domicilios y los productos en promoción no generan puntos. Un pedido solo puede pertenecer a un socio. Los vencimientos previos se conservan.</p>
+      <button id="club-config-save" class="primary club-full" type="button" disabled>Guardar reglas</button>
+    </div>
+    <div class="card">
+      <h2>Catálogo de premios</h2>
+      <div id="club-admin-rewards"></div><button id="club-reward-new" type="button" class="outline club-full">＋ Nuevo premio</button>
+      <div class="club-divider"></div><h3 id="club-reward-heading">Nuevo premio</h3>
+      <label for="club-reward-product">Producto del menú</label><select id="club-reward-product" class="field"></select>
+      <label for="club-reward-name">Nombre visible del premio</label><input id="club-reward-name" maxlength="100" class="field" placeholder="Ej. Hamburguesa MAJJOS sin papas">
+      <div class="fields"><div><label for="club-reward-points">Puntos necesarios</label><input id="club-reward-points" class="field" type="number" min="1" step="1" inputmode="numeric"></div><div><label for="club-reward-order">Orden de aparición</label><input id="club-reward-order" class="field" type="number" min="0" step="1" inputmode="numeric"></div></div>
+      <label class="club-check"><input id="club-reward-active" type="checkbox"> Premio disponible cuando el club esté activo</label>
+      <button id="club-reward-save" type="button" class="primary club-full" disabled>Guardar premio</button>
+      <p class="muted tiny">Para retirar un premio, desactívalo. Se conserva su historial de canjes.</p>
+    </div>
+    <div id="club-member-card" class="card">
+      <h2>Consultar socio</h2>
+      <label for="club-member-phone">Celular del socio</label><input id="club-member-phone" class="field" type="tel" autocomplete="off" maxlength="17" placeholder="3001234567">
+      <button id="club-member-find" type="button" class="outline club-full">Buscar cuenta</button>
+      <p id="club-member-status" class="status" role="status"></p><div id="club-member-result"></div>
+    </div>
   </div>
 </div>
 <div id="config-modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="Elegir producto">
@@ -176,7 +265,7 @@ let toastTimer;
 let authEpoch = 0, authBusy = false;
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000)}
 function status(id,msg,isError=false){$(id).textContent=msg;$(id).classList.toggle('error',isError)}
-function show(id){for(let k of ['home','order-page','cash-detail','history-page'])$(k).hidden=(k!==id)}
+function show(id){for(let k of ['home','order-page','cash-detail','history-page','club-redeem-page','club-admin-page'])$(k).hidden=(k!==id)}
 function orderLabel(o){return o.tipo==='mesa'?'Mesa '+String(o.mesa_id).padStart(2,'0'):o.tipo==='para_llevar'?'Para llevar':'Domicilio'}
 function isBurger(name){return /^(.+?)\s*(?:[-–—]\s*)?(Solo|Sin\s+papas|Con\s+papas)\s*$/i.exec(str(name))}
 const coClock = new Intl.DateTimeFormat('en-GB',{timeZone:'America/Bogota',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -211,6 +300,7 @@ function clientReady(){
   return true;
 }
 function clearPrivateScreen(){
+  clubOps.reset();
   requestToken++;
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
   bill=null;closure=null;historyRows=[];monthlyRows=[];monthlyQueryMonth='';configEdit=null;
@@ -258,6 +348,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('admin-monthly').hidden=role!=='administrador';
   $('open-history').hidden=role!=='administrador';
   $('open-inventory').hidden=role!=='administrador';
+  clubOps.session();
   $('history-title').textContent='Historial y cierre diario';
   $('open-history').textContent='📊 Ventas del día, historial y cierre diario';
   show('home');await refreshHome();
@@ -564,7 +655,7 @@ async function confirmKitchen(){
   finally{$('confirm-kitchen').disabled=false}
 }
 function backHome(){if(saving)return;if(draft.length&&!confirm('Hay productos sin guardar. ¿Descartarlos y volver?'))return;current=null;draft=[];saved=[];$('cart-modal').hidden=true;$('config-modal').hidden=true;show('home');refreshHome();window.scrollTo(0,0)}
-async function openBill(order){if(role==='mesero')return;const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment='efectivo';renderPayment();show('cash-detail');status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
+async function openBill(order){if(role==='mesero')return;const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment='efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
   try{const [items,totals]=await Promise.all([
     db.from('majjos_order_items').select('id,nombre_producto,cantidad,precio_unitario,adiciones,observaciones,estado_comanda,anulado_en').eq('order_id',order.id).is('anulado_en',null),
     db.rpc('majjos_total_pedido',{p_pedido:order.id})
@@ -584,30 +675,34 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   $('print-cancel').hidden=role!=='administrador'||!canceled;
   $('bill-help').textContent=canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
   $('charge').textContent=paid?'✓ Ya cobrado':'✓ Cobrar y liberar mesa';
-  $('charge').disabled=paid||canceled||!total||!bill.items.length;
+  $('charge').disabled=paid||canceled||!total||!bill.items.length||charging||clubOps.isLinkBusy();
+  clubOps.showBill();
   $('print-bill').disabled=canceled||!total||!bill.items.length;
 }
 function renderPayment(){$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia')}
 async function chargeOrder(){
-  if(charging||!bill?.totals||!bill.items.length||bill.order.estado==='cobrado')return;
+  if(!['caja','administrador'].includes(role)||charging||clubOps.isLinkBusy()||!bill?.totals||!bill.items.length||bill.order.estado!=='abierto')return;
   const expected=num(bill.totals.total);
   if(!confirm('¿Confirmar cobro de '+money(expected)+' por '+payment+'? Se liberará la mesa.'))return;
   charging=true;$('charge').disabled=true;status('cash-status','Comprobando importe y registrando el cobro…');
   try{
+    const saleBill=bill, saleUser=user?.id;
     const r=await db.rpc('majjos_cobrar_pedido',{
       p_pedido:bill.order.id,p_forma_pago:payment,p_total_esperado:expected
     });
     if(r.error)throw r.error;
+    if(bill!==saleBill||user?.id!==saleUser)return;
     bill.order.estado='cobrado';bill.order.numero_recibo=r.data.numero_recibo;
     bill.order.forma_pago=r.data.forma_pago;bill.order.cerrado_en=new Date().toISOString();
     bill.totals={subtotal:r.data.subtotal,domicilio:bill.order.costo_domicilio,total:r.data.total};
     renderBill();status('cash-status','Cobro guardado correctamente. La mesa quedó libre. Puedes imprimir el recibo #'+r.data.numero_recibo);
     toast('Cobro registrado · #'+r.data.numero_recibo);
+    void clubOps.afterCharge(bill.order);
   }catch(e){status('cash-status','No se pudo cobrar: '+formatError(e),true);$('charge').disabled=false}
-  finally{charging=false}
+  finally{charging=false;if(bill&&['caja','administrador'].includes(role))clubOps.showBill()}
 }
 async function cancelOrder(){
-  if(role!=='administrador'||!bill||bill.order.estado!=='abierto')return;
+  if(role!=='administrador'||charging||clubOps.isLinkBusy()||!bill||bill.order.estado!=='abierto')return;
   if(!confirm('¿CANCELAR TODO EL PEDIDO '+orderLabel(bill.order)+' SIN COBRAR? Si fue enviado a cocina debes avisar de la cancelación.'))return;
   $('cancel-order').disabled=true;
   try{
@@ -646,6 +741,7 @@ function printBill(){
   addTotal(a,'Subtotal',bill.totals.subtotal);
   if(num(bill.totals.domicilio))addTotal(a,'Domicilio',bill.totals.domicilio);
   addTotal(a,'TOTAL',bill.totals.total);
+  const loyalty=clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
   a.append(make('div','pr-line thermal-muted','COMPROBANTE INTERNO · NO ES FACTURA ELECTRÓNICA NI POS ELECTRÓNICO DIAN'));
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
   window.print();
@@ -882,6 +978,7 @@ async function signOut(){
   }finally{authBusy=false;$('login-button').disabled=false}
 }
 function wire(){
+  clubOps.wire();
   $('login-form').addEventListener('submit',async e=>{
     e.preventDefault();if(authBusy)return;
     authBusy=true;const token=++authEpoch;
@@ -926,13 +1023,283 @@ $('open-inventory').addEventListener('click',()=>{if(role==='administrador')loca
   $('monthly-refresh').addEventListener('click',refreshMonthly);
   $('print-monthly').addEventListener('click',printMonthly);
   $('close-day').addEventListener('click',closeCash);
-  $('back-cash').addEventListener('click',()=>{show('home');refreshHome()});
+  $('back-cash').addEventListener('click',()=>{if(charging||clubOps.isLinkBusy())return;show('home');refreshHome()});
   $('pay-cash').addEventListener('click',()=>{payment='efectivo';renderPayment()});$('pay-transfer').addEventListener('click',()=>{payment='transferencia';renderPayment()});
   $('print-bill').addEventListener('click',printBill);$('charge').addEventListener('click',chargeOrder);
   $('cancel-order').addEventListener('click',cancelOrder);$('print-cancel').addEventListener('click',printCancelTicket);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!authBusy)validateSession(++authEpoch,null,true)});
   window.addEventListener('pageshow',e=>{if(e.persisted&&role&&!authBusy)validateSession(++authEpoch,null,true)});
 }
+/* CLUB MAJJOS PERSONAL — all mutations are authorized by Supabase/RLS. */
+const clubOps=(()=>{
+ const isStaff=()=>!!user&&['caja','administrador'].includes(role);
+ const isAdmin=()=>!!user&&role==='administrador';
+ const cfgFields='id,activo,pesos_por_punto,puntos_bienvenida,vigencia_dias,vigencia_canje_minutos';
+ const pts=n=>new Intl.NumberFormat('es-CO',{maximumFractionDigits:0}).format(Number(n)||0)+' puntos';
+ const phone=v=>{let p=str(v).trim().replace(/[\s()\-]/g,'');if(p.startsWith('+57'))p=p.slice(3);else if(p.length===12&&p.startsWith('57'))p=p.slice(2);if(!/^3\d{9}$/.test(p))throw Error('Escribe un celular colombiano válido de 10 dígitos.');return '+57'+p};
+ const validDate=v=>v&&Number.isFinite(new Date(v).getTime())?colombiaDateTime(v):'—';
+ const read=r=>{if(r.error)throw r.error;return r.data};
+ const rpc=async(name,args)=>read(await db.rpc(name,args));
+ const text=(id,t)=>$(id).textContent=t;
+ const btn=(label,fn,primary=false)=>{const b=make('button',primary?'primary':'outline',label);b.type='button';b.addEventListener('click',fn);return b};
+ const getCfg=async()=>read(await db.from('majjos_club_config').select(cfgFields).eq('id',1).single());
+ let generation=0,billSeq=0,billState=null,billConfig=null,billLoading=false,linkBusy=false,billBalance=null;
+ let redeemSeq=0,redeemBusy=false,validated=null,redeemOrder=null,delivered=null;
+ let adminSeq=0,adminBusy=false,config=null,rewards=[],products=[],editReward=null,memberSeq=0,memberBusy=false;
+ const owner=()=>({id:user?.id,generation});
+ const still=o=>o.generation===generation&&o.id===user?.id&&isStaff();
+ const validBill=(o,n,id)=>still(o)&&n===billSeq&&bill?.order?.id===id;
+ const validRedeem=(o,n)=>still(o)&&n===redeemSeq;
+ const validAdmin=(o,n)=>still(o)&&isAdmin()&&n===adminSeq;
+ function reset(){
+  generation++;billSeq++;redeemSeq++;adminSeq++;memberSeq++;
+  billState=null;billConfig=null;billLoading=false;linkBusy=false;billBalance=null;redeemBusy=false;validated=null;redeemOrder=null;delivered=null;adminBusy=false;memberBusy=false;config=null;rewards=[];products=[];editReward=null;
+  $('club-bill').hidden=true;$('club-open-redeem').hidden=true;$('club-open-admin').hidden=true;
+  $('club-phone').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
+  $('club-admin-rewards').replaceChildren();$('club-member-result').replaceChildren();$('club-member-phone').value='';
+  for(const id of ['club-rate','club-welcome','club-days','club-minutes','club-reward-name','club-reward-points','club-reward-order'])$(id).value='';
+  $('club-reward-product').replaceChildren();$('club-reward-active').checked=false;
+  for(const id of ['club-bill-status','club-redeem-status','club-admin-status','club-member-status'])status(id,'');
+ }
+ function session(){ $('club-open-redeem').hidden=!isStaff();$('club-open-admin').hidden=!isAdmin(); }
+ function showBill(){
+  const card=$('club-bill'),o=bill?.order;
+  card.hidden=!isStaff()||!o||o.estado==='cancelado'||(!billLoading&&!billConfig&&!billState);
+  if(card.hidden)return;
+  const area=$('club-bill-member');area.replaceChildren();
+  const linked=billState?.vinculado===true, open=o.estado==='abierto';
+  $('club-bill-form').hidden=!open||billConfig?.activo!==true||billLoading;
+  $('club-bill-unlink').hidden=!linked||!open;
+  $('club-bill-retry').hidden=open||!linked||billState?.acreditado===true||!billState?.error;
+  $('club-bill-redeem').hidden=o.estado!=='cobrado';
+  $('club-use-delivery-phone').hidden=!(open&&o.tipo==='domicilio'&&o.telefono_cliente&&billConfig?.activo===true&&!billLoading);
+  $('club-bill-link').disabled=linkBusy||charging||billLoading;
+  $('club-bill-unlink').disabled=linkBusy||charging||billLoading;
+  $('club-bill-retry').disabled=linkBusy||billLoading;
+  $('club-bill-redeem').disabled=charging||linkBusy;
+  $('club-phone').disabled=linkBusy||charging||billLoading;
+  if(billLoading){area.append(make('p','muted tiny','Consultando el Club…'));return}
+  if(linked){
+   area.append(make('strong','club-highlight','Socio: '+str(billState.nombre||'Cuenta verificada')));
+   if(billState.celular)area.append(make('p','muted tiny','Celular: '+str(billState.celular)));
+   if(open&&billBalance!==null)area.append(make('p','muted tiny','Saldo disponible: '+pts(billBalance)));
+   if(!open){
+    if(billState.acreditado===true){area.append(make('p','ok','✓ '+pts(billState.puntos_acreditados)+' acreditados.'));if(billState.monto_elegible!=null)area.append(make('p','tiny muted','Consumo elegible: '+money(billState.monto_elegible)))}
+    else if(billState.error)area.append(make('p','status error','Venta cobrada. La acreditación quedó pendiente; puedes reintentar sin cobrar otra vez.'));
+    else area.append(make('p','muted','No hay acreditación confirmada para este pedido.'));
+   }
+  }else if(billConfig?.activo===true&&open)area.append(make('p','muted tiny','Pregunta al cliente si desea acumular puntos. Vincula solo una cuenta antes de cobrar.'));
+  else if(!open)area.append(make('p','muted tiny','Sin cuenta Club vinculada a esta venta.'));
+  else area.append(make('p','muted tiny','El Club está pausado. El cobro normal sigue disponible.'));
+  if(billConfig?.activo!==true&&!linked&&open&&!billLoading)card.hidden=true;
+ }
+ async function beginBill(o){
+  const own=owner(),seq=++billSeq,id=o.id;billState=null;billConfig=null;billBalance=null;billLoading=true;linkBusy=false;$('club-phone').value='';status('club-bill-status','');showBill();
+  if(!isStaff())return;
+  const [c,s]=await Promise.allSettled([getCfg(),rpc('majjos_club_estado_pedido',{p_pedido:id})]);
+  if(!validBill(own,seq,id))return;
+  billLoading=false;
+  if(c.status==='fulfilled')billConfig=c.value;
+  if(s.status==='fulfilled')billState=s.value;
+  if(c.status==='rejected'||s.status==='rejected'){
+   // A failure in loyalty does not prevent an ordinary sale. Do not present guessed points.
+   if(!billConfig)billConfig={activo:false};
+   billState=null;showBill();$('club-bill').hidden=false;$('club-bill-form').hidden=true;
+   status('club-bill-status','No se pudo consultar el Club. Puedes cobrar normalmente; no prometas puntos sin verificar la cuenta.',true);
+  }else showBill();
+ }
+ function lockLink(on){
+  linkBusy=on;showBill();
+  $('charge').disabled=on||charging||!bill?.totals||!bill?.items?.length||bill?.order?.estado!=='abierto';
+  $('back-cash').disabled=on; $('cancel-order').disabled=on;
+ }
+ async function bind(unlink=false){
+  if(!isStaff()||linkBusy||charging||billLoading||!bill||bill.order.estado!=='abierto')return;
+  if(!unlink&&billConfig?.activo!==true)return;
+  let tel='';
+  try{if(!unlink)tel=phone($('club-phone').value)}catch(e){status('club-bill-status',e.message,true);return}
+  if(unlink&&!confirm('¿Quitar la cuenta Club de este pedido?'))return;
+  if(!unlink&&billState?.vinculado===true&&!confirm('¿Cambiar la cuenta de socio vinculada a este pedido? Los puntos irán solo a la nueva cuenta.'))return;
+  const own=owner(),n=++billSeq,id=bill.order.id;lockLink(true);status('club-bill-status','Verificando cuenta…');
+  try{
+   const result=await rpc('majjos_club_vincular_pedido',{p_pedido:id,p_celular:tel});
+   if(!validBill(own,n,id))return;
+   if((!unlink&&result?.vinculado!==true)||(unlink&&result?.vinculado===true))throw Error('No se confirmó el cambio de cuenta');
+   billState={...result,vinculado:result?.vinculado===true,celular:result?.vinculado===true?tel:null};
+   billBalance=result?.puntos_disponibles??null;
+   $('club-phone').value='';
+   showBill();status('club-bill-status',unlink?'Cuenta desvinculada.':'Cuenta vinculada. Los puntos se calculan al registrar el cobro.');
+  }catch(e){if(validBill(own,n,id)){const message='No se confirmó el cambio de cuenta: '+formatError(e)+'. Verifica la cuenta vinculada antes de cobrar.';try{const data=await rpc('majjos_club_estado_pedido',{p_pedido:id});if(validBill(own,n,id)){billState=data;billBalance=null;showBill()}}catch{}if(validBill(own,n,id))status('club-bill-status',message,true)}}
+  finally{if(validBill(own,n,id))lockLink(false)}
+ }
+ async function afterCharge(order){
+  const own=owner(),n=++billSeq;billLoading=true;showBill();
+  try{
+   const data=await rpc('majjos_club_estado_pedido',{p_pedido:order.id});
+   if(!validBill(own,n,order.id))return;
+   billState=data;status('club-bill-status',data?.vinculado?'':'');
+  }catch(e){
+   if(!validBill(own,n,order.id))return;
+   billState=null;status('club-bill-status','Cobro registrado. No se pudo confirmar la acreditación de puntos; no vuelvas a cobrar.',true);
+  }finally{if(validBill(own,n,order.id)){billLoading=false;showBill();if($('club-bill-status').textContent)$('club-bill').hidden=false;}}
+ }
+ async function retry(){
+  if(!isStaff()||linkBusy||bill?.order?.estado!=='cobrado'||!billState?.vinculado||billState?.acreditado||!billState?.error)return;
+  const id=bill.order.id,own=owner(),n=++billSeq;lockLink(true);status('club-bill-status','Reintentando solo los puntos…');
+  try{await rpc('majjos_club_reintentar_acreditacion',{p_pedido:id});if(!validBill(own,n,id))return;const data=await rpc('majjos_club_estado_pedido',{p_pedido:id});if(validBill(own,n,id)){billState=data;showBill();status('club-bill-status',billState?.acreditado?'Puntos acreditados. No se repitió el cobro.':'La acreditación sigue pendiente.',!billState?.acreditado)}}
+  catch(e){if(validBill(own,n,id))status('club-bill-status','No se pudo reintentar: '+formatError(e),true)}
+  finally{if(validBill(own,n,id))lockLink(false)}
+ }
+ const receiptText=()=>billState?.vinculado&&billState?.acreditado===true?'CLUB MAJJOS: '+pts(billState.puntos_acreditados)+' acreditados':null;
+ function renderRedeem(){
+  const info=$('club-redeem-result'),actions=$('club-redeem-actions');info.replaceChildren();actions.replaceChildren();
+  $('club-code').disabled=redeemBusy;$('club-validate').disabled=redeemBusy;$('club-back-redeem').disabled=redeemBusy;
+  text('club-redeem-context',redeemOrder?'Canje junto al pedido cobrado '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||''):'Canje sin compra · entrega en el local. No se cobra el premio.');
+  if(delivered){info.append(make('h3','ok','✓ Premio entregado'),make('p','',delivered.premio||'Premio Club'),make('p','',pts(delivered.puntos_descontados)+' descontados · Saldo: '+pts(delivered.saldo_disponible)));
+   actions.append(btn('🧾 Imprimir comprobante del canje',()=>printRedeem(true)),btn('Validar otro código',()=>{delivered=null;validated=null;$('club-code').value='';status('club-redeem-status','');renderRedeem();$('club-code').focus()}));return;}
+  if(!validated)return;
+  const v=validated.data;info.append(make('h3','',v.premio||'Premio Club'),make('p','', 'Cliente: '+str(v.cliente||'Cuenta Club')),make('p','',pts(v.puntos)+' · Vence: '+validDate(v.vence_en)),make('p','muted tiny','Estado: '+str(v.estado)));
+  const ready=v.listo_para_entregar===true&&new Date(v.vence_en).getTime()>Date.now();
+  if(ready){info.append(make('p','ok','✓ Código válido · confirma solo al entregar el premio.'));const prep=btn('🖨️ Imprimir orden de preparación',()=>printRedeem(false));prep.disabled=redeemBusy;actions.append(prep);const b=btn('✓ Confirmar entrega del premio',confirmRedeem,true);b.disabled=redeemBusy;actions.append(b)}
+  else info.append(make('p','status error','Este código no está disponible para entregar. No prepares ni entregues el premio.'));
+ }
+ function openRedeem(order=null){
+  if(!isStaff()||charging||linkBusy||redeemBusy)return;
+  redeemSeq++;validated=null;delivered=null;redeemOrder=order?.estado==='cobrado'?{...order}:null;
+  $('club-code').value='';status('club-redeem-status','');show('club-redeem-page');renderRedeem();window.scrollTo(0,0);
+ }
+ async function validateCode(){
+  if(!isStaff()||redeemBusy)return;
+  const code=$('club-code').value.trim().toUpperCase().replace(/\s/g,'');
+  if(!/^[0-9A-F]{10}$/.test(code)){status('club-redeem-status','Escribe el código de canje de 10 caracteres.',true);return}
+  const own=owner(),n=++redeemSeq;redeemBusy=true;validated=null;delivered=null;renderRedeem();status('club-redeem-status','Validando código…');
+  try{const data=await rpc('majjos_club_validar_codigo',{p_codigo:code});if(!validRedeem(own,n))return;if(!data?.canje_id)throw Error('Código no encontrado');validated={code,data};status('club-redeem-status','Código consultado en Supabase.')}
+  catch(e){if(validRedeem(own,n))status('club-redeem-status','No se pudo validar: '+formatError(e),true)}
+  finally{if(validRedeem(own,n)){redeemBusy=false;renderRedeem()}}
+ }
+ async function confirmRedeem(){
+  if(!isStaff()||redeemBusy||!validated?.data.listo_para_entregar)return;
+  if(new Date(validated.data.vence_en).getTime()<=Date.now()){validated=null;renderRedeem();status('club-redeem-status','El código venció. No entregues el premio.',true);return}
+  if(!confirm('¿Confirmas que estás ENTREGANDO el premio '+validated.data.premio+' al cliente? Se descontarán sus puntos y, si está activo, el inventario. No registres el premio como producto vendido.'))return;
+  const own=owner(),n=++redeemSeq,v=validated,order=redeemOrder;redeemBusy=true;renderRedeem();status('club-redeem-status','Registrando la entrega…');
+  try{
+   const result=await rpc('majjos_club_confirmar_entrega',{p_codigo:v.code,p_pedido:order?.id||null});
+   if(!validRedeem(own,n))return;
+   if(result?.entregado!==true)throw Error('No se confirmó la entrega');
+   delivered=result;validated=null;$('club-code').value='';status('club-redeem-status','Canje confirmado. No lo cobres ni lo registres por segunda vez.');
+  }catch(e){if(validRedeem(own,n)){validated=null;status('club-redeem-status','No se confirmó el canje: '+formatError(e)+'. Vuelve a validar el código antes de cualquier reintento.',true)}}
+  finally{if(validRedeem(own,n)){redeemBusy=false;renderRedeem()}}
+ }
+ function printRedeem(done){
+  if(!isStaff()||redeemBusy)return;
+  const v=done?delivered:validated?.data;if(!v||(!done&&(!v.listo_para_entregar||new Date(v.vence_en).getTime()<=Date.now())))return;
+  const a=$('print-area');printHeader(a,done?'CANJE ENTREGADO':'PREPARAR PREMIO CLUB');
+  a.append(make('div','','Fecha: '+colombiaDateTime()),make('div','pr-line','1 × '+str(v.premio)),make('div','pr-line',done?pts(v.puntos_descontados)+' descontados':'PREMIO · NO COBRAR NI REGISTRAR COMO PRODUCTO VENDIDO'));
+  if(redeemOrder)a.append(make('div','','Pedido: '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||'')));
+  a.append(make('div','thermal-muted',done?'COMPROBANTE INTERNO DE CANJE':'Comanda de premio · confirma la entrega en Caja'));window.print();
+ }
+ function leaveRedeem(){if(redeemBusy)return;redeemSeq++;validated=null;delivered=null;$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();if(redeemOrder&&bill?.order.id===redeemOrder.id)show('cash-detail');else{show('home');refreshHome()}redeemOrder=null}
+ const posInt=(id,min=1,max=2147483647)=>{const n=Number($(id).value);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('Revisa los valores numéricos: deben ser enteros válidos.');return n};
+ function renderConfig(){
+  if(!config)return;
+  text('club-admin-flag',config.activo?'ACTIVO':'DESACTIVADO');$('club-admin-flag').className='pill '+(config.activo?'club-on':'club-off');
+  $('club-rate').value=config.pesos_por_punto;$('club-welcome').value=config.puntos_bienvenida;$('club-days').value=config.vigencia_dias;$('club-minutes').value=config.vigencia_canje_minutos;
+  $('club-toggle').textContent=config.activo?'Pausar Club MAJJOS':'Activar Club MAJJOS';
+  // Activation remains manual and explicitly confirmed; no activation on installation.
+  $('club-toggle').disabled=adminBusy||!config;
+ }
+ function renderRewards(){
+  const area=$('club-admin-rewards');area.replaceChildren();
+  if(!rewards.length)area.append(make('p','muted','No hay premios configurados.'));
+  for(const p of rewards){
+   const card=make('div','club-record');card.append(make('strong','',p.nombre),make('p','muted tiny',pts(p.puntos)+' · '+(p.activo?'Activo':'Inactivo')+' · '+(products.find(x=>x.id===p.producto_id)?.name||'Producto no disponible')));
+   const b=btn('Editar premio',()=>edit(p));b.disabled=adminBusy;card.append(b);area.append(card);
+  }
+ }
+ function edit(p=null){
+  editReward=p?.id||null;
+  text('club-reward-heading',p?'Editar premio':'Nuevo premio');
+  const select=$('club-reward-product');select.replaceChildren();const blank=make('option','','Elige un producto del catálogo');blank.value='';select.append(blank);
+  for(const item of products){const opt=make('option','',item.name+(item.active?'':' (inactivo)'));opt.value=item.id;opt.disabled=!item.active&&item.id!==p?.producto_id;select.append(opt);}
+  select.value=p?.producto_id||'';$('club-reward-name').value=p?.nombre||'';$('club-reward-points').value=p?.puntos??'';$('club-reward-order').value=p?.orden??(rewards.length+1);$('club-reward-active').checked=p?.activo===true;
+ }
+ function adminLock(on){adminBusy=on;for(const el of $('club-admin-page').querySelectorAll('button,input,select'))if(!el.closest('#club-member-card'))el.disabled=on;renderConfigFlags()}
+ function renderConfigFlags(){if(!config){$('club-config-save').disabled=true;$('club-toggle').disabled=true;$('club-reward-save').disabled=true;}}
+ async function openAdmin(){
+  if(!isAdmin()||adminBusy||charging||linkBusy)return;
+  const own=owner(),n=++adminSeq;show('club-admin-page');window.scrollTo(0,0);adminLock(true);status('club-admin-status','Consultando configuración…');
+  try{
+   const result=await Promise.all([getCfg(),db.from('majjos_club_premios').select('id,producto_id,nombre,puntos,activo,orden').order('orden',{ascending:true}),db.from('products').select('id,name,active').order('name')]);
+   if(!validAdmin(own,n))return;
+   config=result[0];rewards=read(result[1])||[];products=read(result[2])||[];renderConfig();renderRewards();edit();status('club-admin-status','Configuración consultada.');
+  }catch(e){if(validAdmin(own,n)){config=null;rewards=[];products=[];renderRewards();edit();status('club-admin-status','No se pudo cargar el Club: '+formatError(e),true)}}
+  finally{if(validAdmin(own,n)){adminLock(false);renderConfigFlags();renderRewards();}}
+ }
+ async function adminWrite(fn,success){
+  if(!isAdmin()||adminBusy||!config)return;
+  const own=owner(),n=++adminSeq;adminLock(true);status('club-admin-status','Guardando…');
+  try{await fn();if(!validAdmin(own,n))return;adminBusy=false;await openAdmin();if(still(own)&&isAdmin())status('club-admin-status',success)}
+  catch(e){if(validAdmin(own,n))status('club-admin-status','No se guardó: '+formatError(e),true)}
+  finally{if(validAdmin(own,n)){adminLock(false);renderRewards();}}
+ }
+ function saveConfig(){
+  if(!isAdmin()||adminBusy||!config)return;
+  let values;try{values={pesos_por_punto:posInt('club-rate'),puntos_bienvenida:posInt('club-welcome',0),vigencia_dias:posInt('club-days'),vigencia_canje_minutos:posInt('club-minutes')}}catch(e){status('club-admin-status',e.message,true);return}
+  if(!confirm('¿Guardar reglas del Club? Los puntos y reservas existentes conservan sus vencimientos originales.'))return;
+  adminWrite(async()=>{const r=await db.from('majjos_club_config').update(values).eq('id',1).select('id').single();read(r)},'Reglas del Club guardadas.');
+ }
+ function toggle(){
+  if(!isAdmin()||adminBusy||!config)return;
+  const active=!config.activo;
+  if(!confirm(active?'¿ACTIVAR Club MAJJOS para los clientes? Confirma únicamente si ya probaste los SMS reales, registro, cobros, canjes, seguridad y condiciones.':'¿Pausar nuevos registros, compras y reservas del Club? Los registros existentes no se borran.'))return;
+  adminWrite(async()=>{read(await db.from('majjos_club_config').update({activo:active}).eq('id',1).select('id').single())},active?'Club activado.':'Club pausado.');
+ }
+ function saveReward(){
+  if(!isAdmin()||adminBusy||!config)return;
+  const p=products.find(x=>x.id===$('club-reward-product').value),name=$('club-reward-name').value.trim(),active=$('club-reward-active').checked;
+  let val;try{if(!p||(!p.active&&active))throw Error('Elige un producto del catálogo activo para un premio disponible.');if(name.length<2||name.length>100)throw Error('Escribe un nombre de premio de 2 a 100 caracteres.');
+   val={producto_id:p.id,nombre:name,puntos:posInt('club-reward-points'),orden:posInt('club-reward-order',0),activo:active}
+  }catch(e){status('club-admin-status',e.message,true);return}
+  const id=editReward;
+  if(!confirm('¿Guardar '+name+' por '+pts(val.puntos)+(active?' como premio activo?':' como premio inactivo?')))return;
+  adminWrite(async()=>{const q=db.from('majjos_club_premios');const r=id?await q.update(val).eq('id',id).select('id').single():await q.insert(val).select('id').single();read(r)},'Premio guardado.');
+ }
+ async function findMember(){
+  if(!isAdmin()||memberBusy)return;
+  let tel;try{tel=phone($('club-member-phone').value)}catch(e){status('club-member-status',e.message,true);return}
+  const own=owner(),n=++memberSeq;memberBusy=true;$('club-member-find').disabled=true;$('club-member-result').replaceChildren();status('club-member-status','Buscando socio…');
+  const live=()=>still(own)&&isAdmin()&&n===memberSeq&&!$('club-admin-page').hidden;
+  try{
+   const member=read(await db.from('majjos_club_socios').select('id,nombre,celular,activo,registrado_en').eq('celular',tel).maybeSingle());
+   if(!live())return;if(!member){status('club-member-status','No se encontró una cuenta con ese celular.');return}
+   const result=await Promise.all([db.from('majjos_club_puntos').select('origen,puntos_otorgados,puntos_restantes,obtenido_en,vence_en').eq('socio_id',member.id).order('obtenido_en',{ascending:false}).limit(30),db.from('majjos_club_canjes').select('nombre_premio,puntos,estado,creado_en,vence_en,entregado_en').eq('socio_id',member.id).order('creado_en',{ascending:false}).limit(30)]);
+   if(!live())return;const lots=read(result[0])||[],canjes=read(result[1])||[],a=$('club-member-result');
+   a.append(make('h3','',member.nombre),make('p','muted tiny',member.celular+' · '+(member.activo?'Cuenta activa':'Cuenta inactiva')+' · Registro '+validDate(member.registrado_en)),make('h3','','Últimos lotes de puntos'));
+   if(!lots.length)a.append(make('p','muted tiny','Sin lotes de puntos.'));
+   for(const p of lots)a.append(make('p','club-record tiny',p.origen+' · '+pts(p.puntos_otorgados)+' otorgados · '+(new Date(p.vence_en).getTime()<=Date.now()?'Vencidos':pts(p.puntos_restantes)+' restantes (incluye posibles reservas)')+' · vence '+validDate(p.vence_en)));
+   a.append(make('h3','','Últimos canjes'));
+   if(!canjes.length)a.append(make('p','muted tiny','Sin canjes.'));
+   for(const c of canjes)a.append(make('p','club-record tiny',c.nombre_premio+' · '+pts(c.puntos)+' · '+(c.estado==='pendiente'&&new Date(c.vence_en).getTime()<=Date.now()?'vencido':c.estado)+' · '+validDate(c.entregado_en||c.creado_en)));
+   status('club-member-status','Mostrando hasta 30 lotes y 30 canjes. El saldo oficial se consulta en la cuenta del cliente.');
+  }catch(e){if(live())status('club-member-status','No se pudo consultar: '+formatError(e),true)}
+  finally{if(n===memberSeq&&still(own)){memberBusy=false;$('club-member-find').disabled=false}}
+ }
+ function leaveAdmin(){if(adminBusy)return;adminSeq++;memberSeq++;memberBusy=false;$('club-member-find').disabled=false;$('club-member-phone').value='';$('club-member-result').replaceChildren();show('home');refreshHome()}
+ function wire(){
+  $('club-bill-link').onclick=()=>bind();$('club-bill-unlink').onclick=()=>bind(true);
+  $('club-use-delivery-phone').onclick=()=>{if(bill?.order.tipo==='domicilio'){$('club-phone').value=bill.order.telefono_cliente||'';$('club-phone').focus()}};
+  $('club-bill-retry').onclick=retry;$('club-bill-redeem').onclick=()=>openRedeem(bill?.order);
+  $('club-open-redeem').onclick=()=>openRedeem();$('club-back-redeem').onclick=leaveRedeem;$('club-validate').onclick=validateCode;
+  $('club-code').addEventListener('input',()=>{if(validated||delivered){validated=null;delivered=null;renderRedeem()}});
+  $('club-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();validateCode()}});
+  $('club-open-admin').onclick=openAdmin;$('club-back-admin').onclick=leaveAdmin;$('club-config-save').onclick=saveConfig;$('club-toggle').onclick=toggle;
+  $('club-reward-new').onclick=()=>edit();$('club-reward-save').onclick=saveReward;
+  $('club-reward-product').addEventListener('change',()=>{if(!$('club-reward-name').value.trim())$('club-reward-name').value=products.find(p=>p.id===$('club-reward-product').value)?.name||''});
+  $('club-member-find').onclick=findMember;
+ }
+ return {reset,session,beginBill,showBill,afterCharge,receiptText,isLinkBusy:()=>linkBusy,wire};
+})();
+
 wire();if(clientReady())validateSession().catch(e=>status('login-status','Error de conexión: '+formatError(e),true));
 </script>
 </body>
