@@ -155,7 +155,7 @@
       <div id="club-bill-form" hidden>
         <p class="muted tiny">Solicita el código de socio o búscalo en el mensaje de WhatsApp del pedido.</p>
         <label for="club-socio-id">Código de socio (opcional)</label>
-        <div class="club-inputrow"><input id="club-socio-id" class="field" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="MJ-12AB34CD"><button id="club-bill-link" type="button" class="primary">Vincular</button></div>
+        <div class="club-inputrow"><input id="club-socio-id" class="field" type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="482715"><button id="club-bill-link" type="button" class="primary">Vincular</button></div>
       </div>
       <div class="club-stack">
         <button id="club-bill-unlink" type="button" class="outline" hidden>Quitar cuenta vinculada</button>
@@ -175,8 +175,10 @@
     <div class="eyebrow" style="margin-top:20px">CLUB MAJJOS · CAJA</div><h1>Canjear premio</h1>
     <div class="card">
       <p id="club-redeem-context" class="club-notice"></p>
-      <label for="club-code">Código del cliente</label>
-      <input id="club-code" class="field club-code" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="10 caracteres">
+      <label for="club-redeem-member">Código de socio (6 dígitos)</label>
+      <input id="club-redeem-member" class="field club-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" spellcheck="false" placeholder="482715">
+      <label for="club-code">Código de canje (4 dígitos)</label>
+      <input id="club-code" class="field club-code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" spellcheck="false" placeholder="8362">
       <button id="club-validate" type="button" class="primary club-full">Validar código</button>
       <p id="club-redeem-status" class="status" role="status"></p>
       <div id="club-redeem-result" aria-live="polite"></div>
@@ -191,7 +193,7 @@
     <p id="club-admin-status" class="status" role="status"></p>
     <div class="card">
       <div class="title-row"><h2 style="margin:0">Estado del club</h2><span id="club-admin-flag" class="pill">Consultando…</span></div>
-      <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de SMS, caja, canjes presenciales y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
+      <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de correo, caja, canjes presenciales y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
       <button id="club-toggle" type="button" class="outline club-full" disabled>Activar / pausar</button>
     </div>
     <div class="card">
@@ -216,7 +218,7 @@
     </div>
     <div id="club-member-card" class="card">
       <h2>Consultar socio</h2>
-      <label for="club-member-id">Código del socio</label><input id="club-member-id" class="field" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="MJ-12AB34CD">
+      <label for="club-member-id">Código del socio</label><input id="club-member-id" class="field" type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="482715">
       <button id="club-member-find" type="button" class="outline club-full">Buscar cuenta</button>
       <p id="club-member-status" class="status" role="status"></p><div id="club-member-result"></div>
     </div>
@@ -1036,7 +1038,7 @@ const clubOps=(()=>{
  const isAdmin=()=>!!user&&role==='administrador';
  const cfgFields='id,activo,pesos_por_punto,puntos_bienvenida,vigencia_dias,vigencia_canje_minutos';
  const pts=n=>new Intl.NumberFormat('es-CO',{maximumFractionDigits:0}).format(Number(n)||0)+' puntos';
- const memberCode=v=>{let c=str(v).trim().toUpperCase().replace(/[\s-]/g,'');if(/^[0-9A-F]{8}$/.test(c))c='MJ'+c;if(!/^MJ[0-9A-F]{8}$/.test(c))throw Error('Escribe un código de socio válido, por ejemplo MJ-12AB34CD.');return 'MJ-'+c.slice(2)};
+ const memberCode=v=>{const c=str(v).trim();if(!/^[0-9]{6}$/.test(c))throw Error('Escribe un código de socio válido de 6 dígitos.');return c};
  const validDate=v=>v&&Number.isFinite(new Date(v).getTime())?colombiaDateTime(v):'—';
  const read=r=>{if(r.error)throw r.error;return r.data};
  const rpc=async(name,args)=>read(await db.rpc(name,args));
@@ -1055,7 +1057,7 @@ const clubOps=(()=>{
   generation++;billSeq++;redeemSeq++;adminSeq++;memberSeq++;
   billState=null;billConfig=null;billLoading=false;linkBusy=false;billBalance=null;redeemBusy=false;validated=null;redeemOrder=null;delivered=null;adminBusy=false;memberBusy=false;config=null;rewards=[];products=[];editReward=null;
   $('club-bill').hidden=true;$('club-open-redeem').hidden=true;$('club-open-admin').hidden=true;
-  $('club-socio-id').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
+  $('club-socio-id').value='';$('club-redeem-member').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
   $('club-admin-rewards').replaceChildren();$('club-member-result').replaceChildren();$('club-member-id').value='';
   for(const id of ['club-rate','club-welcome','club-days','club-minutes','club-reward-name','club-reward-points','club-reward-order'])$(id).value='';
   $('club-reward-product').replaceChildren();$('club-reward-active').checked=false;
@@ -1152,7 +1154,7 @@ const clubOps=(()=>{
  const receiptText=()=>billState?.vinculado&&billState?.acreditado===true?'CLUB MAJJOS: '+pts(billState.puntos_acreditados)+' acreditados':null;
  function renderRedeem(){
   const info=$('club-redeem-result'),actions=$('club-redeem-actions');info.replaceChildren();actions.replaceChildren();
-  $('club-code').disabled=redeemBusy;$('club-validate').disabled=redeemBusy;$('club-back-redeem').disabled=redeemBusy;
+  $('club-redeem-member').disabled=redeemBusy;$('club-code').disabled=redeemBusy;$('club-validate').disabled=redeemBusy;$('club-back-redeem').disabled=redeemBusy;
   text('club-redeem-context',redeemOrder?'Canje junto al pedido cobrado '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||''):'Canje presencial sin compra · entrega únicamente en el local. No se cobra el premio.');
   if(delivered){info.append(make('h3','ok','✓ Premio entregado'),make('p','',delivered.premio||'Premio Club'),make('p','',pts(delivered.puntos_descontados)+' descontados · Saldo: '+pts(delivered.saldo_disponible)));
    actions.append(btn('🧾 Imprimir comprobante del canje',()=>printRedeem(true)),btn('Validar otro código',()=>{delivered=null;validated=null;$('club-code').value='';status('club-redeem-status','');renderRedeem();$('club-code').focus()}));return;}
@@ -1166,14 +1168,15 @@ const clubOps=(()=>{
   if(!isStaff()||charging||linkBusy||redeemBusy)return;
   if(order&&(!['mesa','para_llevar'].includes(order.tipo)||order.estado!=='cobrado'))return;
   redeemSeq++;validated=null;delivered=null;redeemOrder=order?.estado==='cobrado'?{...order}:null;
-  $('club-code').value='';status('club-redeem-status','');show('club-redeem-page');renderRedeem();window.scrollTo(0,0);
+  $('club-redeem-member').value=order&&billState?.vinculado?str(billState.codigo_socio):'';$('club-code').value='';status('club-redeem-status','');show('club-redeem-page');renderRedeem();window.scrollTo(0,0);
  }
  async function validateCode(){
   if(!isStaff()||redeemBusy)return;
-  const code=$('club-code').value.trim().toUpperCase().replace(/\s/g,'');
-  if(!/^[0-9A-F]{10}$/.test(code)){status('club-redeem-status','Escribe el código de canje de 10 caracteres.',true);return}
+  let member;try{member=memberCode($('club-redeem-member').value)}catch(e){status('club-redeem-status',e.message,true);return}
+  const code=$('club-code').value.trim();
+  if(!/^[0-9]{4}$/.test(code)){status('club-redeem-status','Escribe el código de canje de 4 dígitos.',true);return}
   const own=owner(),n=++redeemSeq;redeemBusy=true;validated=null;delivered=null;renderRedeem();status('club-redeem-status','Validando código…');
-  try{const data=await rpc('majjos_club_validar_codigo',{p_codigo:code});if(!validRedeem(own,n))return;if(!data?.canje_id)throw Error('Código no encontrado');validated={code,data};status('club-redeem-status','Código consultado en Supabase.')}
+  try{const data=await rpc('majjos_club_validar_canje_corto',{p_codigo_socio:member,p_codigo:code});if(!validRedeem(own,n))return;if(data?.error)throw Error(data.error);if(!data?.canje_id)throw Error('Código no encontrado');validated={member,code,data};status('club-redeem-status','Código consultado en Supabase.')}
   catch(e){if(validRedeem(own,n))status('club-redeem-status','No se pudo validar: '+formatError(e),true)}
   finally{if(validRedeem(own,n)){redeemBusy=false;renderRedeem()}}
  }
@@ -1184,9 +1187,9 @@ const clubOps=(()=>{
   if(!confirm('¿Confirmas que estás ENTREGANDO el premio '+validated.data.premio+' al cliente? Se descontarán sus puntos y, si está activo, el inventario. El cliente debe estar físicamente en el local. No registres el premio como producto vendido.'))return;
   const own=owner(),n=++redeemSeq,v=validated,order=redeemOrder;redeemBusy=true;renderRedeem();status('club-redeem-status','Registrando la entrega…');
   try{
-   const result=await rpc('majjos_club_confirmar_entrega',{p_codigo:v.code,p_pedido:order?.id||null});
+   const result=await rpc('majjos_club_entregar_canje_corto',{p_codigo_socio:v.member,p_codigo:v.code,p_canje:v.data.canje_id,p_pedido:order?.id||null});
    if(!validRedeem(own,n))return;
-   if(result?.entregado!==true)throw Error('No se confirmó la entrega');
+   if(result?.error)throw Error(result.error);if(result?.entregado!==true)throw Error('No se confirmó la entrega');
    delivered=result;validated=null;$('club-code').value='';status('club-redeem-status','Canje confirmado. No lo cobres ni lo registres por segunda vez.');
   }catch(e){if(validRedeem(own,n)){validated=null;status('club-redeem-status','No se confirmó el canje: '+formatError(e)+'. Vuelve a validar el código antes de cualquier reintento.',true)}}
   finally{if(validRedeem(own,n)){redeemBusy=false;renderRedeem()}}
@@ -1199,7 +1202,7 @@ const clubOps=(()=>{
   if(redeemOrder)a.append(make('div','','Pedido: '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||'')));
   a.append(make('div','thermal-muted',done?'COMPROBANTE INTERNO DE CANJE':'Comanda de premio · confirma la entrega en Caja'));window.print();
  }
- function leaveRedeem(){if(redeemBusy)return;redeemSeq++;validated=null;delivered=null;$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();if(redeemOrder&&bill?.order.id===redeemOrder.id)show('cash-detail');else{show('home');refreshHome()}redeemOrder=null}
+ function leaveRedeem(){if(redeemBusy)return;redeemSeq++;validated=null;delivered=null;$('club-redeem-member').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();if(redeemOrder&&bill?.order.id===redeemOrder.id)show('cash-detail');else{show('home');refreshHome()}redeemOrder=null}
  const posInt=(id,min=1,max=2147483647)=>{const n=Number($(id).value);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('Revisa los valores numéricos: deben ser enteros válidos.');return n};
  function renderConfig(){
   if(!config)return;
@@ -1252,7 +1255,7 @@ const clubOps=(()=>{
  function toggle(){
   if(!isAdmin()||adminBusy||!config)return;
   const active=!config.activo;
-  if(!confirm(active?'¿ACTIVAR Club MAJJOS para los clientes? Confirma únicamente si ya probaste los SMS reales, registro, cobros, canjes presenciales, seguridad y condiciones.':'¿Pausar nuevos registros, compras y reservas del Club? Los registros existentes no se borran.'))return;
+  if(!confirm(active?'¿ACTIVAR Club MAJJOS para los clientes? Confirma únicamente si ya probaste los correos de verificación reales, registro, cobros, canjes presenciales, seguridad y condiciones.':'¿Pausar nuevos registros, compras y reservas del Club? Los registros existentes no se borran.'))return;
   adminWrite(async()=>{read(await db.from('majjos_club_config').update({activo:active}).eq('id',1).select('id').single())},active?'Club activado.':'Club pausado.');
  }
  function saveReward(){
@@ -1290,7 +1293,8 @@ const clubOps=(()=>{
   $('club-bill-link').onclick=()=>bind();$('club-bill-unlink').onclick=()=>bind(true);
   $('club-bill-retry').onclick=retry;$('club-bill-redeem').onclick=()=>openRedeem(bill?.order);
   $('club-open-redeem').onclick=()=>openRedeem();$('club-back-redeem').onclick=leaveRedeem;$('club-validate').onclick=validateCode;
-  $('club-code').addEventListener('input',()=>{if(validated||delivered){validated=null;delivered=null;renderRedeem()}});
+  for(const id of ['club-redeem-member','club-code'])$(id).addEventListener('input',()=>{if(validated||delivered){validated=null;delivered=null;renderRedeem()}});
+  $('club-redeem-member').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('club-code').focus()}});
   $('club-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();validateCode()}});
   $('club-open-admin').onclick=openAdmin;$('club-back-admin').onclick=leaveAdmin;$('club-config-save').onclick=saveConfig;$('club-toggle').onclick=toggle;
   $('club-reward-new').onclick=()=>edit();$('club-reward-save').onclick=saveReward;
