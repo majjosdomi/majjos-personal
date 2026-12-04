@@ -220,6 +220,15 @@
 @media(min-width:650px){#workspace :is(#history-page,#cash-detail,#club-redeem-page,#club-admin-page){padding:28px 20px 40px}#workspace :is(#history-page,#cash-detail,#club-redeem-page,#club-admin-page) .card{padding:19px}}
 @media(max-width:335px){#workspace :is(#history-page,#cash-detail,#club-redeem-page,#club-admin-page){padding-left:12px;padding-right:12px}#workspace :is(#history-page,#cash-detail,#club-redeem-page,#club-admin-page) .card{padding:12px}#workspace #cash-detail .cash-btns{grid-template-columns:1fr}}
 
+
+/* Actualización de pedidos: sin cronómetro, ni estados de elaboración nuevos. */
+#home .live-sync{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:750;line-height:1.4;color:#74634f;background:#f2ebe0;border:1px solid #e7dccd;border-radius:99px;padding:6px 10px;margin:14px 0 0}
+#home .live-sync .live-dot{width:7px;height:7px;border-radius:50%;background:#a27b42;flex-shrink:0}
+#home .live-sync.connected{color:#246443;background:#ebf5ed;border-color:#d9e9db}
+#home .live-sync.connected .live-dot{background:#2e8056}
+#home .live-sync.offline{color:#a62d21;background:#fff0ea;border-color:#efd8cf}
+#home .live-sync.offline .live-dot{background:#a62d21}
+#home .live-sync+.home-actions{margin-top:8px}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -307,6 +316,7 @@
         <div id="cash-orders"></div>
       </div>
     </div>
+    <div id="live-sync" class="live-sync" hidden><span class="live-dot" aria-hidden="true"></span><span id="live-sync-label">Actualización automática</span></div>
     <div class="home-actions"><p id="home-status" class="status" role="status"></p><button id="refresh" class="outline"><span class="refresh-legacy">⟳ </span><span class="refresh-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-1.5 6M20 4v7h-7"/></svg></span>Actualizar</button></div>
     <details id="cashier-info" hidden><summary>Información del sistema</summary><p>Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p></details>
   </div>
@@ -497,7 +507,10 @@ let toastTimer;
 let authEpoch = 0, authBusy = false;
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000)}
 function status(id,msg,isError=false){$(id).textContent=msg;$(id).classList.toggle('error',isError)}
-function show(id){for(let k of ['home','order-page','cash-detail','history-page','club-redeem-page','club-admin-page'])$(k).hidden=(k!==id)}
+function show(id){
+  if(id!=='home')discardHomeRefresh();
+  for(let k of ['home','order-page','cash-detail','history-page','club-redeem-page','club-admin-page'])$(k).hidden=(k!==id)
+}
 function orderLabel(o){return o.tipo==='mesa'?'Mesa '+String(o.mesa_id).padStart(2,'0'):o.tipo==='para_llevar'?'Para llevar':'Domicilio'}
 function isBurger(name){return /^(.+?)\s*(?:[-–—]\s*)?(Solo|Sin\s+papas|Con\s+papas)\s*$/i.exec(str(name))}
 const coClock = new Intl.DateTimeFormat('en-GB',{timeZone:'America/Bogota',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -532,6 +545,7 @@ function clientReady(){
   return true;
 }
 function clearPrivateScreen(){
+  stopLiveOrders();
   clubOps.reset();
   requestToken++;
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
@@ -540,6 +554,8 @@ function clearPrivateScreen(){
   $('workspace').classList.toggle('cashier-ui',false);$('workspace').classList.toggle('waiter-ui',false);$('workspace').classList.toggle('admin-ui',false);
   $('admin-tools').hidden=true;
   $('waiter-free-count').textContent='—';$('waiter-busy-count').textContent='—';$('waiter-other-count').textContent='—';
+  for(const id of ['table-list','other-orders','cash-orders'])$(id).replaceChildren();
+  status('home-status','');
   $('cashier-info').hidden=true;$('cash-pending-count').hidden=true;$('cash-pending-count').textContent='—';
   $('cashier-order-shortcuts').hidden=true;$('cash-edit-order').hidden=true;$('charge').hidden=true;$('print-bill').hidden=true;
   $('open-inventory').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
@@ -570,7 +586,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   }
   if(preserveCurrent&&priorId===data.user.id&&priorRole===profile.data.rol){
     $('workspace').hidden=false;
-    if(!current&&!$('home').hidden)await refreshHome();
+    if(!$('home').hidden)await refreshHome();
     return token===authEpoch;
   }
   clearPrivateScreen();
@@ -587,19 +603,123 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('open-inventory').hidden=role!=='administrador';
   clubOps.session();
   $('history-title').textContent='Historial y cierre diario';
-  show('home');await refreshHome();
+  show('home');startLiveOrders();await refreshHome();
   return token===authEpoch;
 }
-async function refreshHome(){
-  if(!role)return;const token=++requestToken;status('home-status','Actualizando…');
-  if(['caja','administrador'].includes(role))$('cash-pending-count').textContent='—';
-  if(role==='mesero'){
-    $('waiter-free-count').textContent='—';$('waiter-busy-count').textContent='—';$('waiter-other-count').textContent='—';
+/* La señal privada no lleva datos de pedidos, solo solicita una nueva lectura con RLS.
+   Nunca se refresca automáticamente un pedido, carrito, cobro o pantalla de administración abierta. */
+const LIVE_TOPIC='majjos-personal-pedidos-v1';
+let liveGeneration=0,liveChannel=null,liveClient=null,liveCleanup=Promise.resolve(),liveInterval=null,liveDebounce=null,
+    liveConnected=false,liveOffline=false,lastHomeSuccess=0,homeSignature=null,homeFlight=null,homeQueued=false;
+function homeOnScreen(){return !!role&&!$('workspace').hidden&&!$('home').hidden}
+function autoHomeAllowed(){return homeOnScreen()&&!document.hidden&&!authBusy}
+function syncBadge(){
+  const badge=$('live-sync');
+  badge.hidden=!role;
+  badge.classList.toggle('connected',liveConnected&&!liveOffline);
+  badge.classList.toggle('offline',liveOffline);
+  $('live-sync-label').textContent=liveOffline?'Sin conexión · reintentando':liveConnected?'Sincronización en vivo':'Actualización automática';
+}
+function discardHomeRefresh(){
+  homeFlight=null;homeQueued=false;homeSignature=null;
+  if(liveDebounce!==null){clearTimeout(liveDebounce);liveDebounce=null}
+}
+function stopLiveOrders(){
+  liveGeneration++;
+  if(liveInterval!==null){clearInterval(liveInterval);liveInterval=null}
+  discardHomeRefresh();
+  const channel=liveChannel,client=liveClient;
+  liveChannel=null;liveClient=null;liveConnected=false;liveOffline=false;lastHomeSuccess=0;
+  if(channel&&client?.removeChannel){
+    try{liveCleanup=Promise.resolve(client.removeChannel(channel)).catch(()=>{})}catch{}
   }
-  const r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,estado,creado_en,forma_pago,cerrado_en,numero_recibo,subtotal_cobrado,total_cobrado').eq('estado','abierto').order('creado_en',{ascending:false});
-  if(token!==requestToken)return;
-  if(r.error){status('home-status','No se pudieron consultar los pedidos: '+formatError(r.error),true);return;}
-  orders=r.data||[];
+  $('live-sync').hidden=true;
+}
+function queueLiveRefresh(){
+  if(!autoHomeAllowed())return;
+  if(homeFlight){homeQueued=true;return}
+  if(liveDebounce!==null)return;
+  const gen=liveGeneration;
+  liveDebounce=setTimeout(()=>{
+    liveDebounce=null;
+    if(gen===liveGeneration&&autoHomeAllowed())void refreshHome({automatic:true});
+  },250);
+}
+function liveTick(){
+  if(!autoHomeAllowed()||homeFlight)return;
+  const gap=liveConnected&&!liveOffline?20000:10000;
+  if(Date.now()-lastHomeSuccess>=gap)void refreshHome({automatic:true});
+}
+async function startLiveOrders(){
+  stopLiveOrders();
+  if(!role||!user)return;
+  const generation=liveGeneration,client=db;
+  syncBadge();
+  // Respaldo aun si el canal no está habilitado, se cae o pierde una notificación.
+  liveInterval=setInterval(liveTick,10000);
+  if(!client?.channel)return;
+  try{
+    await liveCleanup;
+    if(generation!==liveGeneration||db!==client||!role)return;
+    if(client.realtime?.setAuth)await client.realtime.setAuth();
+    if(generation!==liveGeneration||db!==client||!role)return;
+    const channel=client.channel(LIVE_TOPIC,{config:{private:true}});
+    liveChannel=channel;liveClient=client;
+    channel.on('broadcast',{event:'pedidos'},()=>{
+      if(generation===liveGeneration&&liveChannel===channel)queueLiveRefresh();
+    }).subscribe(state=>{
+      if(generation!==liveGeneration||liveChannel!==channel)return;
+      liveConnected=state==='SUBSCRIBED';syncBadge();
+      if(liveConnected)queueLiveRefresh();
+      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state))queueLiveRefresh();
+    });
+  }catch{
+    if(generation===liveGeneration){liveConnected=false;syncBadge()}
+  }
+}
+async function refreshHome(options={}){
+  const automatic=options?.automatic===true;
+  if(!homeOnScreen()||(automatic&&!autoHomeAllowed()))return;
+  if(homeFlight){
+    // Coalesce overlapping requests; a signal received while loading requests one more read.
+    homeQueued=true;return homeFlight.promise;
+  }
+  const flight={token:++requestToken,promise:null};
+  homeFlight=flight;
+  flight.promise=readHomeOrders(flight,automatic);
+  try{await flight.promise}
+  finally{
+    if(homeFlight===flight){
+      homeFlight=null;
+      if(homeQueued){homeQueued=false;queueLiveRefresh()}
+    }
+  }
+}
+async function readHomeOrders(flight,automatic){
+  if(!automatic){
+    status('home-status','Actualizando…');homeSignature=null;
+    if(['caja','administrador'].includes(role))$('cash-pending-count').textContent='—';
+    if(role==='mesero'){
+      $('waiter-free-count').textContent='—';$('waiter-busy-count').textContent='—';$('waiter-other-count').textContent='—';
+    }
+  }
+  let r;
+  try{r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,estado,creado_en,forma_pago,cerrado_en,numero_recibo,subtotal_cobrado,total_cobrado').eq('estado','abierto').order('creado_en',{ascending:false})}
+  catch(e){r={error:e}}
+  if(homeFlight!==flight||flight.token!==requestToken||!homeOnScreen())return;
+  if(r.error){
+    liveOffline=true;syncBadge();
+    status('home-status','No se pudieron consultar los pedidos. Si hay datos visibles, podrían estar desactualizados: '+formatError(r.error),true);
+    return;
+  }
+  liveOffline=false;lastHomeSuccess=Date.now();syncBadge();
+  const next=r.data||[],signature=role+'|'+JSON.stringify(next);
+  if(automatic&&homeSignature===signature){
+    const message='Actualizado · '+next.length+(next.length===1?' pedido abierto':' pedidos abiertos');
+    if($('home-status').textContent!==message)status('home-status',message);
+    return;
+  }
+  orders=next;homeSignature=signature;
   if(role==='mesero'){
     const grid=$('table-list');grid.replaceChildren();
     const busyTables=new Set(orders.filter(o=>o.tipo==='mesa'&&Number.isInteger(Number(o.mesa_id))&&Number(o.mesa_id)>=1&&Number(o.mesa_id)<=7).map(o=>Number(o.mesa_id)));
@@ -995,7 +1115,12 @@ function printBill(){
   if(!canCharge()||!bill?.totals)return;
   const o=bill.order,paid=o.estado==='cobrado',a=$('print-area');
   printHeader(a,paid?'RECIBO INTERNO':'PRECUENTA');
-  a.append(make('div','','Pedido: '+orderLabel(o)),make('div','','Fecha: '+colombiaDateTime(paid?o.cerrado_en:null)));
+  a.append(make('div','','Pedido: '+orderLabel(o)));
+  // creado_en is the database timestamp of the first saved order, not the print or payment time.
+  const original=o.creado_en&&Number.isFinite(Date.parse(o.creado_en))?colombiaDateTime(o.creado_en):'No disponible';
+  a.append(make('div','','Pedido tomado: '+original));
+  const printed=paid?(o.cerrado_en&&Number.isFinite(Date.parse(o.cerrado_en))?colombiaDateTime(o.cerrado_en):'No disponible'):colombiaDateTime();
+  a.append(make('div','',(paid?'Cobro: ':'Impresión: ')+printed));
   if(paid){a.append(make('div','','Recibo interno: #'+(o.numero_recibo||'anterior')),make('div','','Pago: '+(o.forma_pago==='transferencia'?'Transferencia':'Efectivo')))}
   else a.append(make('div','','ESTADO: PENDIENTE DE PAGO'));
   if(o.nombre_cliente)a.append(make('div','','Cliente: '+o.nombre_cliente));
@@ -1270,7 +1395,7 @@ function wire(){
       if(token===authEpoch){clearPrivateScreen();status('login-status','No se pudo ingresar: '+formatError(x),true)}
     }finally{authBusy=false;b.disabled=false}
   });
-  $('logout').addEventListener('click',signOut);$('refresh').addEventListener('click',refreshHome);
+  $('logout').addEventListener('click',signOut);$('refresh').addEventListener('click',()=>refreshHome());
   $('new-pickup').addEventListener('click',()=>openOrder('para_llevar'));
   $('new-delivery').addEventListener('click',()=>openOrder('domicilio'));
   $('cash-new-pickup').addEventListener('click',()=>openOrder('para_llevar'));
@@ -1300,6 +1425,7 @@ $('open-inventory').addEventListener('click',()=>{if(role==='administrador')loca
   $('cancel-order').addEventListener('click',cancelOrder);$('print-cancel').addEventListener('click',printCancelTicket);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!authBusy)validateSession(++authEpoch,null,true)});
   window.addEventListener('pageshow',e=>{if(e.persisted&&role&&!authBusy)validateSession(++authEpoch,null,true)});
+  window.addEventListener('online',()=>queueLiveRefresh());
 }
 /* CLUB MAJJOS PERSONAL — all mutations are authorized by Supabase/RLS. */
 const clubOps=(()=>{
