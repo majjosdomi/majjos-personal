@@ -92,6 +92,10 @@
       <h2>Para llevar y domicilios abiertos</h2><div id="other-orders"></div>
     </div>
     <div id="caja-home" hidden>
+      <div id="cashier-order-shortcuts" hidden>
+        <h2>Atención en barra</h2>
+        <div class="shortcuts"><button type="button" id="cash-new-pickup" class="shortcut"><span>🛍️</span>Nuevo para llevar</button><button type="button" id="cash-new-delivery" class="shortcut gold"><span>🛵</span>Nuevo domicilio</button></div>
+      </div>
       <button type="button" id="open-history" class="outline" style="width:100%;margin-bottom:15px" hidden>📊 Ventas del día e historial</button>
       <button type="button" id="open-inventory" class="outline" style="width:100%;margin-bottom:15px" hidden>📦 Inventario de productos</button>
       <button type="button" id="club-open-redeem" class="outline" style="width:100%;margin-bottom:12px" hidden>🎁 Canjear premio Club MAJJOS</button>
@@ -149,6 +153,7 @@
   <div id="cash-detail" class="page" hidden>
     <button id="back-cash" class="outline">← Volver a Caja</button><div class="eyebrow" style="margin-top:20px">CAJA</div><h1 id="cash-title">Pedido</h1>
     <div class="card" id="cash-details"></div>
+    <button id="cash-edit-order" class="outline" type="button" style="width:100%;margin-bottom:14px" hidden>✏️ Editar pedido / enviar a cocina</button>
     <div id="club-bill" class="card" hidden>
       <h2 style="margin-top:0">🎁 Club MAJJOS</h2>
       <div id="club-bill-member" aria-live="polite"></div>
@@ -165,7 +170,7 @@
       <p id="club-bill-status" class="status" role="status"></p>
     </div>
 
-    <div class="card"><h2>Forma de pago</h2><div class="pay-select"><button class="choice picked" id="pay-cash">Efectivo</button><button class="choice" id="pay-transfer">Transferencia</button></div>
+    <div class="card"><h2 id="payment-title">Forma de pago</h2><div class="pay-select" id="payment-options"><button class="choice picked" id="pay-cash">Efectivo</button><button class="choice" id="pay-transfer">Transferencia</button></div>
       <p class="muted tiny" id="bill-help">La mesa queda disponible cuando confirmes el cobro. El recibo puede imprimirse antes o después.</p><div class="cash-btns"><button type="button" id="print-bill" class="outline">🧾 Imprimir cuenta / recibo</button><button id="charge" class="primary">✓ Cobrar y liberar mesa</button></div><button id="cancel-order" type="button" class="outline" style="width:100%;margin-top:12px;color:#a13023;border:1px solid #ecc6bb">Cancelar pedido sin cobrar</button>
       <button id="print-cancel" type="button" class="outline" style="width:100%;margin-top:12px" hidden>🖨️ Imprimir aviso de cancelación a cocina</button>
       <p id="cash-status" class="status"></p></div>
@@ -262,6 +267,16 @@ const str = s => String(s??'');
 const make = (t,c,txt) => {let e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=str(txt);return e;};
 let db, role='', user=null, orders=[], current=null, catalog=[], categories=[], saved=[], draft=[], cambios=[], category='', selected=null, variant=null, quantity=1, extraIds=new Set(), configPanel='', configEdit=null, requestToken=0, saving=false, savingEdit=false, charging=false, bill=null, payment='efectivo', historyRows=[], closure=null;
 const roleNames={mesero:'MESERO',caja:'CAJA',administrador:'ADMINISTRADOR'};
+function canTakeOrder(tipo){
+  return role==='mesero'&&['mesa','para_llevar','domicilio'].includes(tipo)
+    ||role==='caja'&&['para_llevar','domicilio'].includes(tipo);
+}
+function canCharge(){return role==='caja';}
+function renderHomePermissions(){
+  $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
+  $('cashier-order-shortcuts').hidden=role!=='caja';
+  $('back-home').textContent=role==='mesero'?'← Volver a mesas':'← Volver a pedidos';
+}
 let monthlyRows=[], monthlyQueryMonth='', historyLoadedDate='', closingDay=false;
 let toastTimer;
 let authEpoch = 0, authBusy = false;
@@ -307,6 +322,7 @@ function clearPrivateScreen(){
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
   bill=null;closure=null;historyRows=[];monthlyRows=[];monthlyQueryMonth='';configEdit=null;
   $('admin-monthly').hidden=true;
+  $('cashier-order-shortcuts').hidden=true;$('cash-edit-order').hidden=true;$('charge').hidden=true;$('print-bill').hidden=true;
   $('open-inventory').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
   $('print-monthly').disabled=true;status('monthly-status','');
   $('active-user').textContent='';$('role-title').firstChild.textContent='PERSONAL';
@@ -345,7 +361,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   $('active-user').textContent=user.email||'';
   $('home-title').textContent=role==='mesero'?'Mesas y pedidos':'Pedidos y cobros';
   $('home-pill').textContent=role==='mesero'?'7 mesas':role==='administrador'?'Administración':'Caja';
-  $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
+  renderHomePermissions();
   $('admin-closure').hidden=role!=='administrador';
   $('admin-monthly').hidden=role!=='administrador';
   $('open-history').hidden=role!=='administrador';
@@ -425,7 +441,8 @@ async function fetchSaved(){
   cambios=c.data||[];
 }
 async function findOpenTable(n){const r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio').eq('tipo','mesa').eq('mesa_id',n).eq('estado','abierto').limit(1);if(r.error)throw r.error;return r.data?.[0]||null}
-async function openOrder(tipo,mesa=null,id=null){if(role!=='mesero')return;
+async function openOrder(tipo,mesa=null,id=null){
+  if(!canTakeOrder(tipo)||(role==='caja'&&mesa!==null))return;
   const token=++requestToken;
   current={tipo,mesa_id:mesa,id:id||null,customer:null};catalog=[];categories=[];saved=[];cambios=[];draft=[];category='';configEdit=null;
   $('order-name').textContent=orderLabel(current);$('product-search').value='';$('product-list').replaceChildren();$('category-list').replaceChildren();
@@ -440,12 +457,13 @@ async function openOrder(tipo,mesa=null,id=null){if(role!=='mesero')return;
     if(token!==requestToken)return;
     const existing=results[0],cats=results[1],prods=results[2];if(cats.error)throw cats.error;if(prods.error)throw prods.error;
     if(id&&!existing)throw Error('Este pedido ya está cerrado. Regresa al inicio.');
+    if(existing&&(!canTakeOrder(existing.tipo)||existing.tipo!==tipo)){current=null;show('home');toast('No tienes permiso para tomar este pedido.');return;}
     if(existing){current.id=existing.id;current.customer=existing}
     categories=cats.data||[];catalog=prods.data||[];
     category=categories.find(c=>/hamburguesas/i.test(c.name))?.id||'';
     setCustomerFields();await fetchSaved();if(token!==requestToken)return;
     renderCats();renderProducts();updateCartBadge();
-    status('order-status',current.id?'Pedido abierto. Puedes seguir agregando productos.':'Mesa disponible. Selecciona productos y guarda el primer pedido.');
+    status('order-status',current.id?'Pedido abierto. Puedes seguir agregando productos.':tipo==='mesa'?'Mesa disponible. Selecciona productos y guarda el primer pedido.':'Selecciona productos y guarda el pedido para comunicarlo a cocina.');
   }catch(e){if(token===requestToken)status('order-status','No se pudo cargar el pedido: '+formatError(e),true)}
 }
 function chooseProduct(g){
@@ -479,7 +497,7 @@ async function applyConfig(){
   addDraft();
 }
 async function applyEdit(){
-  if(!configEdit||savingEdit||!variant)return;
+  if(!configEdit||savingEdit||!variant||!current||!canTakeOrder(current.tipo))return;
   savingEdit=true;$('add-draft').disabled=true;
   try{
     const note=$('item-note').value.trim();const extras=selectedExtras();const edit=configEdit;
@@ -561,7 +579,7 @@ function renderCart(){
   addTotal(tot,'TOTAL',savedSum()+draftSum()+getFee());updateCartBadge();
 }
 async function removeSaved(id){
-  if(!current?.id||savingEdit)return;
+  if(!current?.id||savingEdit||!canTakeOrder(current.tipo))return;
   const line=saved.find(x=>x.id===id);if(!line)return;
   if(!confirm('¿Retirar UNA unidad de '+line.nombre_producto+'?'+(line.estado_comanda==='enviada'?' Debes avisar a cocina del cambio.':'')))return;
   savingEdit=true;
@@ -580,7 +598,7 @@ function readCustomer(){if(current.tipo==='mesa')return {};
   return {nombre_cliente:name,telefono_cliente:phone,direccion_cliente:address,costo_domicilio:fee};
 }
 async function saveOrder(){
-  if(saving||!current||!draft.length)return;
+  if(saving||!current||!draft.length||!canTakeOrder(current.tipo))return;
   saving=true;updateCartBadge();status('save-status','Guardando pedido…');
   try{
     const customer=current.id?{}:readCustomer();
@@ -608,6 +626,7 @@ async function saveOrder(){
   finally{saving=false;updateCartBadge()}
 }
 async function printKitchen(){
+  if(!current||!canTakeOrder(current.tipo))return;
   if(draft.length){toast('Primero guarda los productos nuevos antes de imprimir');return}
   if(!current?.id)return;
   const waiting=saved.filter(x=>x.estado_comanda==='pendiente');
@@ -640,7 +659,7 @@ async function printKitchen(){
   status('kitchen-status','Confirma «Cocina avisada» únicamente si la comanda salió impresa o el cocinero recibió el aviso.');
 }
 async function confirmKitchen(){
-  if(!current?.id)return;
+  if(!current?.id||!canTakeOrder(current.tipo))return;
   const ids=saved.filter(x=>x.estado_comanda==='pendiente').map(x=>x.id);
   const revisionIds=cambios.map(x=>x.id);
   if(!ids.length&&!revisionIds.length)return;
@@ -657,7 +676,7 @@ async function confirmKitchen(){
   finally{$('confirm-kitchen').disabled=false}
 }
 function backHome(){if(saving)return;if(draft.length&&!confirm('Hay productos sin guardar. ¿Descartarlos y volver?'))return;current=null;draft=[];saved=[];$('cart-modal').hidden=true;$('config-modal').hidden=true;show('home');refreshHome();window.scrollTo(0,0)}
-async function openBill(order){if(role==='mesero')return;const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment='efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
+async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment='efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
   try{const [items,totals]=await Promise.all([
     db.from('majjos_order_items').select('id,nombre_producto,cantidad,precio_unitario,adiciones,observaciones,estado_comanda,anulado_en').eq('order_id',order.id).is('anulado_en',null),
     db.rpc('majjos_total_pedido',{p_pedido:order.id})
@@ -675,17 +694,21 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   const paid=o.estado==='cobrado', canceled=o.estado==='cancelado';
   $('cancel-order').hidden=role!=='administrador'||paid||canceled;
   $('print-cancel').hidden=role!=='administrador'||!canceled;
-  $('bill-help').textContent=canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
-  $('charge').textContent=paid?'✓ Ya cobrado':'✓ Cobrar y liberar mesa';
-  $('charge').disabled=paid||canceled||!total||!bill.items.length||charging||clubOps.isLinkBusy();
+  $('cash-edit-order').hidden=role!=='caja'||!canTakeOrder(o.tipo)||paid||canceled;
+  $('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';
+  $('payment-options').hidden=!canCharge();
+  $('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();
+  $('bill-help').textContent=!canCharge()&&!canceled&&!paid?'Solo Caja puede registrar cobros. Puedes cancelar el pedido si corresponde.':canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
+  $('charge').textContent=paid?'✓ Ya cobrado':o.tipo==='mesa'?'✓ Cobrar y liberar mesa':'✓ Cobrar pedido';
+  $('charge').disabled=!canCharge()||paid||canceled||!total||!bill.items.length||charging||clubOps.isLinkBusy();
   clubOps.showBill();
-  $('print-bill').disabled=canceled||!total||!bill.items.length;
+  $('print-bill').disabled=!canCharge()||canceled||!total||!bill.items.length;
 }
 function renderPayment(){$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia')}
 async function chargeOrder(){
-  if(!['caja','administrador'].includes(role)||charging||clubOps.isLinkBusy()||!bill?.totals||!bill.items.length||bill.order.estado!=='abierto')return;
+  if(!canCharge()||charging||clubOps.isLinkBusy()||!bill?.totals||!bill.items.length||bill.order.estado!=='abierto')return;
   const expected=num(bill.totals.total);
-  if(!confirm('¿Confirmar cobro de '+money(expected)+' por '+payment+'? Se liberará la mesa.'))return;
+  if(!confirm('¿Confirmar cobro de '+money(expected)+' por '+payment+'?'+(bill.order.tipo==='mesa'?' Se liberará la mesa.':'')))return;
   charging=true;$('charge').disabled=true;status('cash-status','Comprobando importe y registrando el cobro…');
   try{
     const saleBill=bill, saleUser=user?.id;
@@ -697,7 +720,7 @@ async function chargeOrder(){
     bill.order.estado='cobrado';bill.order.numero_recibo=r.data.numero_recibo;
     bill.order.forma_pago=r.data.forma_pago;bill.order.cerrado_en=new Date().toISOString();
     bill.totals={subtotal:r.data.subtotal,domicilio:bill.order.costo_domicilio,total:r.data.total};
-    renderBill();status('cash-status','Cobro guardado correctamente. La mesa quedó libre. Puedes imprimir el recibo #'+r.data.numero_recibo);
+    renderBill();status('cash-status','Cobro guardado correctamente. '+(bill.order.tipo==='mesa'?'La mesa quedó libre. ':'')+'Puedes imprimir el recibo #'+r.data.numero_recibo);
     toast('Cobro registrado · #'+r.data.numero_recibo);
     void clubOps.afterCharge(bill.order);
   }catch(e){status('cash-status','No se pudo cobrar: '+formatError(e),true);$('charge').disabled=false}
@@ -726,7 +749,7 @@ function printHeader(a,title){
   a.replaceChildren();a.append(make('div','thermal-title','MAJJOS'),make('div','thermal-muted','EL ANTOJO TIENE NOMBRE'),make('div','thermal-dest',title));
 }
 function printBill(){
-  if(!bill?.totals)return;
+  if(!canCharge()||!bill?.totals)return;
   const o=bill.order,paid=o.estado==='cobrado',a=$('print-area');
   printHeader(a,paid?'RECIBO INTERNO':'PRECUENTA');
   a.append(make('div','','Pedido: '+orderLabel(o)),make('div','','Fecha: '+colombiaDateTime(paid?o.cerrado_en:null)));
@@ -1007,6 +1030,9 @@ function wire(){
   $('logout').addEventListener('click',signOut);$('refresh').addEventListener('click',refreshHome);
   $('new-pickup').addEventListener('click',()=>openOrder('para_llevar'));
   $('new-delivery').addEventListener('click',()=>openOrder('domicilio'));
+  $('cash-new-pickup').addEventListener('click',()=>openOrder('para_llevar'));
+  $('cash-new-delivery').addEventListener('click',()=>openOrder('domicilio'));
+  $('cash-edit-order').addEventListener('click',()=>{const o=bill?.order;if(role!=='caja'||!o||o.estado!=='abierto'||!canTakeOrder(o.tipo)||charging||clubOps.isLinkBusy())return;bill=null;openOrder(o.tipo,null,o.id)});
   $('back-home').addEventListener('click',backHome);
   $('product-search').addEventListener('input',renderProducts);$('delivery-fee').addEventListener('input',updateCartBadge);
   $('close-config').addEventListener('click',closeConfig);$('cancel-config').addEventListener('click',closeConfig);
@@ -1111,8 +1137,8 @@ const clubOps=(()=>{
  }
  function lockLink(on){
   linkBusy=on;showBill();
-  $('charge').disabled=on||charging||!bill?.totals||!bill?.items?.length||bill?.order?.estado!=='abierto';
-  $('back-cash').disabled=on; $('cancel-order').disabled=on;
+  $('charge').disabled=!canCharge()||on||charging||!bill?.totals||!bill?.items?.length||bill?.order?.estado!=='abierto';
+  $('back-cash').disabled=on; $('cancel-order').disabled=on; $('cash-edit-order').disabled=on;
  }
  async function bind(unlink=false){
   if(!isStaff()||linkBusy||charging||billLoading||!bill||bill.order.estado!=='abierto')return;
