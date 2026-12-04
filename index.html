@@ -65,59 +65,102 @@
 #club-bill .status:empty,#club-redeem-status:empty,#club-admin-status:empty,#club-member-status:empty{display:none}
 
 
-/* Caja: visual polish only. No permissions or checkout behavior changes. */
+/* Personal: shared visual styling for operational roles. */
 .cashier-club-content,.refresh-icon{display:none}
-.cashier-ui>.head{min-height:76px;padding:10px 16px;gap:12px}
-.cashier-ui>.head .brand{font-size:34px;letter-spacing:-1.7px;flex-shrink:0}
-.cashier-ui>.head .head-right{font-size:11px;line-height:1.35;min-width:0}
-.cashier-ui>.head .head-right>small:first-of-type{display:none}
-.cashier-ui>.head #active-user{font-size:10px;font-weight:650;margin-top:3px;color:#f2eee7!important}
-.cashier-ui>.head #logout{min-height:36px;margin-top:7px;border-radius:9px;font-size:11px;padding:7px 10px}
-.cashier-ui #home{padding:22px 16px 30px}
-.cashier-ui #home-technical-note{display:none}
-.cashier-ui #home .title-row{align-items:center;margin-bottom:26px}
-.cashier-ui #home .eyebrow{font-size:10px;letter-spacing:1.7px;color:#ae510d}
-.cashier-ui #home h1{font-size:clamp(26px,6.6vw,34px);line-height:1.12;letter-spacing:-.9px;margin:6px 0 0}
-.cashier-ui #home-pill{background:#fff1db;border:1px solid #ecdaba;color:#9a490a;padding:7px 11px;font-size:11px}
-.cashier-ui #home .cashier-section-title{font-size:16px;letter-spacing:-.25px;margin:0 0 10px}
-.cashier-ui #home .cashier-shortcuts{gap:10px;margin:0 0 14px}
-.cashier-ui #home .cashier-shortcut{position:relative;min-height:128px;width:100%;min-width:0;background:#fff7e9;border:1px solid #ebcda8;border-radius:17px;color:#211d18;padding:13px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;box-shadow:0 2px 6px #36210d08}
-.cashier-ui #home .cashier-delivery{background:#fff;border-color:#e6ddd0}
-.cashier-ui #home .cashier-shortcut-top{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:11px;color:#93622d}
-.cashier-ui #home .cashier-icon{display:grid;place-items:center;flex-shrink:0;width:39px;height:39px;border-radius:12px;background:#ffdfb9;color:#9a4300;font-size:inherit;margin:0}
-.cashier-ui #home .cashier-delivery .cashier-icon{background:#fff0ca;color:#85600d}
-.cashier-ui #home .cashier-shortcut strong{font-size:16px;font-weight:850;line-height:1.2;letter-spacing:-.25px}
-.cashier-ui #home .cashier-shortcut small{font-size:11px;font-weight:600;color:#74675a;margin-top:4px;line-height:1.3}
-.cashier-ui #home #club-open-redeem{background:white;text-align:left;border:1px solid #e5ded3;border-radius:15px;padding:11px 12px;margin-bottom:24px!important;box-shadow:0 2px 6px #36210d06}
-.cashier-ui #home .cashier-club-legacy{display:none}
-.cashier-ui #home .cashier-club-content{display:flex;align-items:center;gap:11px;color:#98602a}
-.cashier-ui #home .cashier-club-content .cashier-icon{background:#fff1d6}
-.cashier-ui #home .cashier-club-label{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;color:#221f1a}
-.cashier-ui #home .cashier-club-label strong{font-weight:850;font-size:14px}
-.cashier-ui #home .cashier-club-label small{color:#766a5c;font-size:12px;font-weight:600}
-.cashier-ui #home .cashier-pending-panel{background:white;border:1px solid #e5ded3;border-radius:17px;padding:14px;box-shadow:0 2px 6px #36210d06}
-.cashier-ui #home .cashier-pending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-.cashier-ui #home .cashier-pending-heading h2{font-size:16px;line-height:1.35;margin:0;letter-spacing:-.22px}
-.cashier-ui #home .cashier-pending-count{border-radius:99px;background:#f3eee5;color:#564d40;padding:5px 9px;font-size:12px;font-weight:850;min-width:27px;text-align:center;flex-shrink:0}
-.cashier-ui #home .cashier-empty{text-align:center;padding:19px 3px 15px;border:1px dashed #e6ded1;border-radius:12px;background:#fcfaf6}
-.cashier-ui #home .cashier-empty-icon{display:grid;place-items:center;width:33px;height:33px;line-height:1;font-size:18px;font-weight:800;margin:0 auto 8px;color:#356b4b;background:#e9f1e8;border-radius:50%}
-.cashier-ui #home .cashier-empty strong{font-size:13px;font-weight:800;color:#494337}
-.cashier-ui #home .cashier-empty p{font-size:12px;line-height:1.45;margin:5px 0 0;color:#766d60}
-.cashier-ui #home #cash-orders .open-order{padding:11px 10px;margin:7px 0;border-radius:11px;background:#fcfaf6}
-.cashier-ui #home #cash-orders .open-order:last-child{margin-bottom:0}
-.cashier-ui #home #cash-orders .open-order strong{font-size:14px}
-.cashier-ui #home #cash-orders .open-order small{font-size:12px;overflow-wrap:anywhere}
-.cashier-ui #home .home-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:15px 0 10px}
-.cashier-ui #home #home-status{margin:0;min-height:0;color:#706859;font-size:11px;line-height:1.4;flex:1;overflow-wrap:anywhere}
-.cashier-ui #home #refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #e1d6c8;min-height:42px;border-radius:10px;padding:9px 11px;white-space:nowrap;font-size:12px;flex-shrink:0}
-.cashier-ui #home .refresh-icon{display:inline-flex;color:#a4530b}
-.cashier-ui #home .refresh-legacy{display:none}
-.cashier-ui #cashier-info{margin:14px 0 0;color:#766c60;font-size:11px;line-height:1.6;padding:10px 0;border-top:1px solid #e5ded3}
-.cashier-ui #cashier-info summary{font-weight:700;cursor:pointer;padding:5px 0}
-.cashier-ui #cashier-info p{margin:8px 0 0}
-.cashier-ui #home button:active{transform:translateY(1px)}
-@media(min-width:650px){.cashier-ui #home{padding:29px 20px}.cashier-ui #home .cashier-shortcut{min-height:144px;padding:15px}.cashier-ui #home .cashier-shortcut strong{font-size:18px}}
-@media(max-width:335px){.cashier-ui #home{padding-left:12px;padding-right:12px}.cashier-ui #home .cashier-shortcut{padding:10px}.cashier-ui #home .cashier-shortcut strong{font-size:14px}.cashier-ui #home h1{font-size:24px}}
+:is(.cashier-ui,.waiter-ui)>.head{min-height:76px;padding:10px 16px;gap:12px}
+:is(.cashier-ui,.waiter-ui)>.head .brand{font-size:34px;letter-spacing:-1.7px;flex-shrink:0}
+:is(.cashier-ui,.waiter-ui)>.head .head-right{font-size:11px;line-height:1.35;min-width:0}
+:is(.cashier-ui,.waiter-ui)>.head .head-right>small:first-of-type{display:none}
+:is(.cashier-ui,.waiter-ui)>.head #active-user{font-size:10px;font-weight:650;margin-top:3px;color:#f2eee7!important}
+:is(.cashier-ui,.waiter-ui)>.head #logout{min-height:36px;margin-top:7px;border-radius:9px;font-size:11px;padding:7px 10px}
+:is(.cashier-ui,.waiter-ui) #home{padding:22px 16px 30px}
+:is(.cashier-ui,.waiter-ui) #home-technical-note{display:none}
+:is(.cashier-ui,.waiter-ui) #home .title-row{align-items:center;margin-bottom:26px}
+:is(.cashier-ui,.waiter-ui) #home .eyebrow{font-size:10px;letter-spacing:1.7px;color:#ae510d}
+:is(.cashier-ui,.waiter-ui) #home h1{font-size:clamp(26px,6.6vw,34px);line-height:1.12;letter-spacing:-.9px;margin:6px 0 0}
+:is(.cashier-ui,.waiter-ui) #home-pill{background:#fff1db;border:1px solid #ecdaba;color:#9a490a;padding:7px 11px;font-size:11px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-section-title{font-size:16px;letter-spacing:-.25px;margin:0 0 10px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-shortcuts{gap:10px;margin:0 0 14px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut{position:relative;min-height:128px;width:100%;min-width:0;background:#fff7e9;border:1px solid #ebcda8;border-radius:17px;color:#211d18;padding:13px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;box-shadow:0 2px 6px #36210d08}
+:is(.cashier-ui,.waiter-ui) #home .cashier-delivery{background:#fff;border-color:#e6ddd0}
+:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut-top{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:11px;color:#93622d}
+:is(.cashier-ui,.waiter-ui) #home .cashier-icon{display:grid;place-items:center;flex-shrink:0;width:39px;height:39px;border-radius:12px;background:#ffdfb9;color:#9a4300;font-size:inherit;margin:0}
+:is(.cashier-ui,.waiter-ui) #home .cashier-delivery .cashier-icon{background:#fff0ca;color:#85600d}
+:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut strong{font-size:16px;font-weight:850;line-height:1.2;letter-spacing:-.25px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut small{font-size:11px;font-weight:600;color:#74675a;margin-top:4px;line-height:1.3}
+:is(.cashier-ui,.waiter-ui) #home #club-open-redeem{background:white;text-align:left;border:1px solid #e5ded3;border-radius:15px;padding:11px 12px;margin-bottom:24px!important;box-shadow:0 2px 6px #36210d06}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-legacy{display:none}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-content{display:flex;align-items:center;gap:11px;color:#98602a}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-content .cashier-icon{background:#fff1d6}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-label{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;color:#221f1a}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-label strong{font-weight:850;font-size:14px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-club-label small{color:#766a5c;font-size:12px;font-weight:600}
+:is(.cashier-ui,.waiter-ui) #home .cashier-pending-panel{background:white;border:1px solid #e5ded3;border-radius:17px;padding:14px;box-shadow:0 2px 6px #36210d06}
+:is(.cashier-ui,.waiter-ui) #home .cashier-pending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-pending-heading h2{font-size:16px;line-height:1.35;margin:0;letter-spacing:-.22px}
+:is(.cashier-ui,.waiter-ui) #home .cashier-pending-count{border-radius:99px;background:#f3eee5;color:#564d40;padding:5px 9px;font-size:12px;font-weight:850;min-width:27px;text-align:center;flex-shrink:0}
+:is(.cashier-ui,.waiter-ui) #home .cashier-empty{text-align:center;padding:19px 3px 15px;border:1px dashed #e6ded1;border-radius:12px;background:#fcfaf6}
+:is(.cashier-ui,.waiter-ui) #home .cashier-empty-icon{display:grid;place-items:center;width:33px;height:33px;line-height:1;font-size:18px;font-weight:800;margin:0 auto 8px;color:#356b4b;background:#e9f1e8;border-radius:50%}
+:is(.cashier-ui,.waiter-ui) #home .cashier-empty strong{font-size:13px;font-weight:800;color:#494337}
+:is(.cashier-ui,.waiter-ui) #home .cashier-empty p{font-size:12px;line-height:1.45;margin:5px 0 0;color:#766d60}
+:is(.cashier-ui,.waiter-ui) #home #cash-orders .open-order{padding:11px 10px;margin:7px 0;border-radius:11px;background:#fcfaf6}
+:is(.cashier-ui,.waiter-ui) #home #cash-orders .open-order:last-child{margin-bottom:0}
+:is(.cashier-ui,.waiter-ui) #home #cash-orders .open-order strong{font-size:14px}
+:is(.cashier-ui,.waiter-ui) #home #cash-orders .open-order small{font-size:12px;overflow-wrap:anywhere}
+:is(.cashier-ui,.waiter-ui) #home .home-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:15px 0 10px}
+:is(.cashier-ui,.waiter-ui) #home #home-status{margin:0;min-height:0;color:#706859;font-size:11px;line-height:1.4;flex:1;overflow-wrap:anywhere}
+:is(.cashier-ui,.waiter-ui) #home #refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #e1d6c8;min-height:42px;border-radius:10px;padding:9px 11px;white-space:nowrap;font-size:12px;flex-shrink:0}
+:is(.cashier-ui,.waiter-ui) #home .refresh-icon{display:inline-flex;color:#a4530b}
+:is(.cashier-ui,.waiter-ui) #home .refresh-legacy{display:none}
+:is(.cashier-ui,.waiter-ui) #cashier-info{margin:14px 0 0;color:#766c60;font-size:11px;line-height:1.6;padding:10px 0;border-top:1px solid #e5ded3}
+:is(.cashier-ui,.waiter-ui) #cashier-info summary{font-weight:700;cursor:pointer;padding:5px 0}
+:is(.cashier-ui,.waiter-ui) #cashier-info p{margin:8px 0 0}
+:is(.cashier-ui,.waiter-ui) #home button:active{transform:translateY(1px)}
+@media(min-width:650px){:is(.cashier-ui,.waiter-ui) #home{padding:29px 20px}:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut{min-height:144px;padding:15px}:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut strong{font-size:18px}}
+@media(max-width:335px){:is(.cashier-ui,.waiter-ui) #home{padding-left:12px;padding-right:12px}:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut{padding:10px}:is(.cashier-ui,.waiter-ui) #home .cashier-shortcut strong{font-size:14px}:is(.cashier-ui,.waiter-ui) #home h1{font-size:24px}}
+
+
+/* Mesero: compact table board with real occupancy, matching Caja. */
+.waiter-ui #home .title-row{margin-bottom:20px}
+.waiter-ui #home .waiter-salon{background:#fff;border:1px solid #e5ded3;border-radius:18px;padding:14px;margin:0 0 22px;box-shadow:0 2px 6px #36210d06}
+.waiter-ui #home .waiter-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.waiter-ui #home .waiter-section-heading h2{font-size:17px;letter-spacing:-.3px;margin:0}
+.waiter-ui #home .waiter-context{font-size:11px;color:#766c60;text-align:right}
+.waiter-ui #home .waiter-table-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.waiter-ui #home .waiter-stat{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#225b3d;padding:9px 7px;background:#edf5ec;border:1px solid #e1ecdf;border-radius:10px;min-width:0}
+.waiter-ui #home .waiter-stat.occupied{color:#874d19;background:#fff1dc;border-color:#f1e1cb}
+.waiter-ui #home .waiter-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+.waiter-ui #home .waiter-stat strong{font-size:16px;line-height:1;margin-left:auto;font-variant-numeric:tabular-nums}
+.waiter-ui #home .tables{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.waiter-ui #home .table{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;background:#fbfcf9;border:1px solid #dbe6d9;border-radius:12px;min-height:88px;width:100%;min-width:0;padding:12px 8px 10px;box-shadow:none;gap:8px;text-align:left}
+.waiter-ui #home .table.table-occupied{background:#fff7e9;border-color:#ebcc9f}
+.waiter-ui #home .table-top{gap:4px}
+.waiter-ui #home .table-title{font-size:14px;font-weight:850;color:#28271f;letter-spacing:-.3px;white-space:nowrap}
+.waiter-ui #home .waiter-table-arrow{font-size:21px;font-weight:650;color:#908778;line-height:1}
+.waiter-ui #home .table-state{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:750;margin:0;line-height:1.3;color:#286544}
+.waiter-ui #home .table-state.busy{color:#965817}
+.waiter-ui #home .table-state .dot{width:7px;height:7px}
+.waiter-ui #home .waiter-shortcut-heading{margin:0 0 10px}
+.waiter-ui #home .cashier-shortcuts{margin-bottom:22px}
+.waiter-ui #home #other-orders .open-order{padding:11px 10px;margin:7px 0;border-radius:11px;background:#fcfaf6}
+.waiter-ui #home #other-orders .open-order:last-child{margin-bottom:0}
+.waiter-ui #home #other-orders .open-order strong{font-size:14px}
+.waiter-ui #home #other-orders .open-order small{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:365px){.waiter-ui #home .waiter-salon{padding:10px}.waiter-ui #home .tables{gap:6px}.waiter-ui #home .table{padding:10px 6px;min-height:82px}.waiter-ui #home .table-title{font-size:12px}.waiter-ui #home .waiter-table-arrow{font-size:17px}.waiter-ui #home .waiter-stat{font-size:10px;gap:4px;padding:8px 5px}.waiter-ui #home .table-state{font-size:9.5px}}
+@media(min-width:560px){.waiter-ui #home .tables{grid-template-columns:repeat(4,minmax(0,1fr))}.waiter-ui #home .table{min-height:105px;padding:14px 12px}.waiter-ui #home .table-title{font-size:17px}.waiter-ui #home .table-state{font-size:12px}}
+/* Carry the same visual language into the waiter's product selection screen. */
+.waiter-ui #order-page{padding-top:17px}
+.waiter-ui #order-page #back-home{background:#fff;border:1px solid #e1d6c8;font-size:13px;border-radius:10px;padding:10px 13px}
+.waiter-ui #order-page .eyebrow{font-size:10px;color:#ae510d;letter-spacing:1.7px}
+.waiter-ui #order-page h1{font-size:30px;letter-spacing:-.8px;margin:6px 0 18px}
+.waiter-ui #order-page .card{border-radius:17px;box-shadow:0 2px 6px #36210d06}
+.waiter-ui #order-page .field{border-color:#e0d6c8;border-radius:12px;background:#fcfaf6}
+.waiter-ui #order-page .category-scroll{scrollbar-width:thin;gap:7px}
+.waiter-ui #order-page .category{border-radius:99px;font-size:12px}
+.waiter-ui #order-page .product{min-height:76px}
+.waiter-ui #order-page .product-open .plus{height:42px;width:42px;font-size:26px;background:#fff0da;color:#9a4300;border:1px solid #efcfab;border-radius:12px}
+.waiter-ui #order-page .cart-bar{border-top:1px solid #e5ded3;box-shadow:0 -3px 15px #36210d0d}
+.waiter-ui #order-page #cart-open{border-radius:15px}
 
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -142,9 +185,29 @@
     <p class="note" id="home-technical-note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
     <div id="mesero-home" hidden>
-      <h2>Salón</h2><div id="table-list" class="tables"></div>
-      <div class="shortcuts"><button type="button" id="new-pickup" class="shortcut"><span>🛍️</span>Nuevo para llevar</button><button type="button" id="new-delivery" class="shortcut gold"><span>🛵</span>Nuevo domicilio</button></div>
-      <h2>Para llevar y domicilios abiertos</h2><div id="other-orders"></div>
+      <section class="waiter-salon">
+        <div class="waiter-section-heading"><h2>Salón</h2><span class="waiter-context">Selecciona una mesa</span></div>
+        <div class="waiter-table-summary" aria-label="Estado de las mesas">
+          <div class="waiter-stat available"><span class="waiter-dot"></span><span>Disponibles</span><strong id="waiter-free-count">—</strong></div>
+          <div class="waiter-stat occupied"><span class="waiter-dot"></span><span>Ocupadas</span><strong id="waiter-busy-count">—</strong></div>
+        </div>
+        <div id="table-list" class="tables"></div>
+      </section>
+      <h2 class="cashier-section-title waiter-shortcut-heading">Nuevos pedidos</h2>
+      <div class="shortcuts cashier-shortcuts">
+          <button type="button" id="new-pickup" class="shortcut cashier-shortcut">
+            <span class="cashier-shortcut-top"><span class="cashier-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h16l1 13H3L4 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span>
+            <strong>Para llevar</strong><small>Nuevo pedido</small>
+          </button>
+          <button type="button" id="new-delivery" class="shortcut cashier-shortcut cashier-delivery">
+            <span class="cashier-shortcut-top"><span class="cashier-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 5h13v13H2zM15 10h4l3 4v4h-7"/><circle cx="6" cy="19" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="19" r="2" fill="currentColor" stroke="none"/><path d="M15 14h7"/></svg></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span>
+            <strong>Domicilio</strong><small>Nuevo pedido</small>
+          </button>
+        </div>
+      <div class="cashier-pending-panel">
+        <div class="cashier-pending-heading"><h2>Para llevar y domicilios abiertos</h2><span id="waiter-other-count" class="cashier-pending-count">—</span></div>
+        <div id="other-orders"></div>
+      </div>
     </div>
     <div id="caja-home" hidden>
       <div id="cashier-order-shortcuts" hidden>
@@ -347,7 +410,8 @@ function renderHomePermissions(){
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
   $('cashier-order-shortcuts').hidden=role!=='caja';
   $('workspace').classList.toggle('cashier-ui',role==='caja');
-  $('cashier-info').hidden=role!=='caja';
+  $('workspace').classList.toggle('waiter-ui',role==='mesero');
+  $('cashier-info').hidden=!['caja','mesero'].includes(role);
   $('cash-pending-count').hidden=role!=='caja';
   $('back-home').textContent=role==='mesero'?'← Volver a mesas':'← Volver a pedidos';
 }
@@ -396,7 +460,9 @@ function clearPrivateScreen(){
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
   bill=null;closure=null;historyRows=[];monthlyRows=[];monthlyQueryMonth='';configEdit=null;
   $('admin-monthly').hidden=true;
-  $('workspace').classList.toggle('cashier-ui',false);$('cashier-info').hidden=true;$('cash-pending-count').hidden=true;$('cash-pending-count').textContent='—';
+  $('workspace').classList.toggle('cashier-ui',false);$('workspace').classList.toggle('waiter-ui',false);
+  $('waiter-free-count').textContent='—';$('waiter-busy-count').textContent='—';$('waiter-other-count').textContent='—';
+  $('cashier-info').hidden=true;$('cash-pending-count').hidden=true;$('cash-pending-count').textContent='—';
   $('cashier-order-shortcuts').hidden=true;$('cash-edit-order').hidden=true;$('charge').hidden=true;$('print-bill').hidden=true;
   $('open-inventory').hidden=true;$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();
   $('print-monthly').disabled=true;status('monthly-status','');
@@ -450,22 +516,38 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
 async function refreshHome(){
   if(!role)return;const token=++requestToken;status('home-status','Actualizando…');
   if(role==='caja')$('cash-pending-count').textContent='—';
+  if(role==='mesero'){
+    $('waiter-free-count').textContent='—';$('waiter-busy-count').textContent='—';$('waiter-other-count').textContent='—';
+  }
   const r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,estado,creado_en,forma_pago,cerrado_en,numero_recibo,subtotal_cobrado,total_cobrado').eq('estado','abierto').order('creado_en',{ascending:false});
   if(token!==requestToken)return;
   if(r.error){status('home-status','No se pudieron consultar los pedidos: '+formatError(r.error),true);return;}
   orders=r.data||[];
   if(role==='mesero'){
     const grid=$('table-list');grid.replaceChildren();
+    const busyTables=new Set(orders.filter(o=>o.tipo==='mesa'&&Number.isInteger(Number(o.mesa_id))&&Number(o.mesa_id)>=1&&Number(o.mesa_id)<=7).map(o=>Number(o.mesa_id)));
+    $('waiter-free-count').textContent=String(7-busyTables.size);
+    $('waiter-busy-count').textContent=String(busyTables.size);
     for(let n=1;n<=7;n++){
-      let occupied=orders.some(o=>o.tipo==='mesa'&&Number(o.mesa_id)===n);
-      const b=make('button','table');b.type='button';
-      const top=make('div','table-top');top.append(make('strong','table-title','Mesa '+String(n).padStart(2,'0')),make('span','table-icon','🍽️'));
+      const occupied=busyTables.has(n);
+      const b=make('button','table'+(occupied?' table-occupied':' table-available'));b.type='button';
+      const name='Mesa '+String(n).padStart(2,'0');
+      b.setAttribute('aria-label',name+', '+(occupied?'ocupada':'disponible'));
+      const top=make('div','table-top');
+      const arrow=make('span','waiter-table-arrow','›');arrow.setAttribute('aria-hidden','true');
+      top.append(make('strong','table-title',name),arrow);
       const st=make('div','table-state'+(occupied?' busy':''));st.append(make('i','dot'),make('span','',occupied?'Ocupada':'Disponible'));
       b.append(top,st);b.addEventListener('click',()=>openOrder('mesa',n));grid.append(b);
     }
     const list=$('other-orders');list.replaceChildren();
     const others=orders.filter(o=>o.tipo!=='mesa');
-    if(!others.length)list.append(make('p','muted','No hay pedidos abiertos para llevar ni domicilios.'));
+    $('waiter-other-count').textContent=String(others.length);
+    if(!others.length){
+      const empty=make('div','cashier-empty');
+      const e=make('span','cashier-empty-icon','✓');e.setAttribute('aria-hidden','true');
+      empty.append(e,make('strong','','Sin pedidos abiertos'),make('p','muted','Los pedidos para llevar y domicilios aparecerán aquí.'));
+      list.append(empty);
+    }
     for(const o of others){const b=make('button','open-order');b.type='button';const info=make('div');info.append(make('strong','',orderLabel(o)),make('small','',o.nombre_cliente||'Pedido abierto'));b.append(info,make('span','','›'));b.addEventListener('click',()=>openOrder(o.tipo,null,o.id));list.append(b)}
   }else{
     const list=$('cash-orders');list.replaceChildren();
@@ -480,7 +562,7 @@ async function refreshHome(){
     }else if(!orders.length)list.append(make('p','muted','No hay pedidos pendientes de cobro.'));
     for(const o of orders){const b=make('button','open-order');b.type='button';const info=make('div');info.append(make('strong','',orderLabel(o)),make('small','',o.nombre_cliente||'Pendiente de cobro'));b.append(info,make('span','','›'));b.addEventListener('click',()=>openBill(o));list.append(b)}
   }
-  status('home-status',role==='caja'?'Actualizado · '+orders.length+(orders.length===1?' pedido abierto':' pedidos abiertos'):'Conectado con Supabase · '+orders.length+' pedido(s) abierto(s).');
+  status('home-status',['caja','mesero'].includes(role)?'Actualizado · '+orders.length+(orders.length===1?' pedido abierto':' pedidos abiertos'):'Conectado con Supabase · '+orders.length+' pedido(s) abierto(s).');
 }
 function groupProducts(){const map=new Map();for(const p of catalog){if(p.price==null||num(p.price)<0||isAddition(p))continue;const match=isBurger(p.name);const title=match?match[1].trim():p.name;const key=match?p.category_id+'|'+title.toLocaleLowerCase('es'):p.id;if(!map.has(key))map.set(key,{title,category_id:p.category_id,options:[]});map.get(key).options.push(p)}return Array.from(map.values())}
 function isAdditionCategory(id){return categories.some(c=>c.id===id&&/adicion/i.test(str(c.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'')))}
