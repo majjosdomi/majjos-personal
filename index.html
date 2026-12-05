@@ -229,6 +229,10 @@
 #home .live-sync.offline{color:#a62d21;background:#fff0ea;border-color:#efd8cf}
 #home .live-sync.offline .live-dot{background:#a62d21}
 #home .live-sync+.home-actions{margin-top:8px}
+
+.web-locked #product-search,.web-locked #category-list,.web-locked #product-list{display:none!important}.web-banner{position:sticky;top:0;z-index:8;background:#fff1d9;border:1px solid #e7c47e;border-radius:14px;margin:14px auto 0;max-width:min(940px,calc(100% - 32px));padding:12px 14px;display:flex;gap:9px;align-items:center;font-size:14px;font-weight:800;color:#855018}
+.web-banner[hidden]{display:none!important}.web-request{border:1px solid #e4d9cd;border-radius:16px;padding:14px;background:white;margin-top:10px;display:grid;gap:10px}.web-request-head{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}.web-request-head p{margin:5px 0}.web-tag{display:inline-block;background:#fff0d5;color:#90541c;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800}.web-request-total{display:grid;gap:3px}.web-request button{width:100%}.web-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.web-review-check{display:flex;gap:10px;align-items:flex-start;padding:12px;background:#fff7e7;border:1px solid #eddec7;border-radius:12px;margin:10px 0;font-size:14px;font-weight:700}.web-review-check input{width:21px;height:21px;flex:0 0 21px;accent-color:#f58220}.web-review-check[hidden]{display:none!important}.web-verified{margin:12px 0;background:#ebf5e8;padding:12px;border:1px solid #bedaba;border-radius:12px;color:#285a32;font-size:14px;font-weight:700}.web-verified[hidden]{display:none!important}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -248,6 +252,7 @@
 </div>
 <div id="workspace" hidden>
   <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><small id="active-user" style="display:block;color:#fffaf0;overflow-wrap:anywhere"></small><button id="logout" type="button">Cerrar sesión</button></div></header>
+  <div id="web-alert" class="web-banner" role="status" aria-live="polite" hidden>📲 <span id="web-alert-text"></span><small> · Revisa la bandeja de Caja</small></div>
   <div id="home" class="page">
     <p class="note" id="home-technical-note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
@@ -311,6 +316,11 @@
         <span class="cashier-club-legacy">🎁 Canjear premio Club MAJJOS</span>
         <span class="cashier-club-content"><span class="cashier-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0c8 0 7-6 4-5-2 0-4 5-4 5Z"/></svg></span><span class="cashier-club-label"><strong>Club MAJJOS</strong><small>Canjear premio</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span>
       </button>
+      <section class="card" id="web-orders-panel" hidden>
+        <div class="web-section-head"><div><div class="eyebrow">MENÚ DIGITAL · WHATSAPP</div><h2 style="margin:6px 0">Pedidos web <span class="cashier-pending-count" id="web-count">0</span></h2></div><button id="web-sound" class="outline" type="button">Activar sonido</button></div>
+        <p class="muted" style="font-size:13px">Las solicitudes todavía no son pedidos de cocina ni ventas.</p>
+        <p id="web-status" class="status" role="status"></p><div id="web-list"></div>
+      </section>
       <div class="cashier-pending-panel">
         <div class="cashier-pending-heading"><h2 id="cash-pending-title">Pedidos pendientes de cobro</h2><span id="cash-pending-count" class="cashier-pending-count" hidden>—</span></div>
         <div id="cash-orders"></div>
@@ -329,7 +339,8 @@
       <label for="customer-address">Dirección</label><input class="field" id="customer-address" maxlength="250" placeholder="Dirección de entrega"></div>
       <p class="muted tiny" id="customer-message"></p>
     </div>
-    <div class="card"><input id="product-search" class="field" type="search" placeholder="🔎 Buscar producto…">
+    <div id="web-order-verified" class="web-verified" hidden></div>
+    <div id="web-catalog-card" class="card"><input id="product-search" class="field" type="search" placeholder="🔎 Buscar producto…">
       <div id="category-list" class="category-scroll"></div><div id="product-list"></div><p id="order-status" class="status"></p></div>
     <div class="cart-bar"><button id="cart-open" type="button" class="primary"><span id="cart-qty" class="badge-count">0</span><span>Ver pedido</span><span id="cart-total">$ 0</span></button></div>
   </div>
@@ -457,6 +468,17 @@
   <div class="title-row"><div><label>Cantidad</label><div class="qty"><button type="button" id="qty-minus">−</button><b id="qty-value">1</b><button id="qty-plus" type="button">+</button></div></div><div class="right"><label>Total</label><b id="config-price"></b></div></div>
   <div class="sheet-footer"><button id="cancel-config" class="outline">Cancelar</button><button id="add-draft" class="primary">Agregar al pedido</button></div>
 </div></div>
+<div id="web-review" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="web-review-title">
+ <div class="title-row"><h2 id="web-review-title">Solicitud web</h2><button id="web-close" class="outline" type="button" aria-label="Cerrar">×</button></div>
+ <div class="card" id="web-review-details"></div>
+ <div class="card" id="web-fee-wrap" hidden><label for="web-fee">Valor domicilio confirmado ($)</label><input id="web-fee" class="field" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="Escribe el costo confirmado"></div>
+ <div class="card"><div class="eyebrow">TOTAL CONFIRMADO</div><h2 id="web-review-total" style="margin:6px 0">—</h2>
+ <label class="web-review-check"><input type="checkbox" id="web-whatsapp"><span>Recibí el mensaje con esta referencia en WhatsApp y confirmé los productos, datos y valor total con el cliente.</span></label>
+ <label class="web-review-check" id="web-transfer-wrap" hidden><input type="checkbox" id="web-transfer"><span>Verifiqué en la aplicación bancaria que ingresó el pago COMPLETO de este pedido. No solo una captura.</span></label></div>
+ <p id="web-review-status" class="status" role="status"></p>
+ <button id="web-accept" class="primary" type="button" style="width:100%;margin-bottom:8px" disabled>Aceptar pedido y abrir comanda</button>
+ <button id="web-discard" class="outline" type="button" style="width:100%">Descartar solicitud sin venta</button>
+</div></div>
 <div id="cart-modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="Revisar pedido">
   <div class="sheet-title"><h2>Ver pedido</h2><button id="close-cart" class="outline close">✕</button></div>
   <div id="saved-items"></div><div id="draft-items"></div>
@@ -473,6 +495,7 @@
 <div id="print-area" class="print-only"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+
 'use strict';
 const SUPABASE_URL = 'https://ytzwtawidgvterrselkd.supabase.co';
 const SUPABASE_PUBLIC_KEY = 'sb_publishable_9HnDHalyoRhcNllJgtRewQ_-F8ydzGZ';
@@ -490,7 +513,7 @@ function canTakeOrder(tipo){
 function canCharge(){return role==='caja';}
 function renderHomePermissions(){
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
-  $('cashier-order-shortcuts').hidden=role!=='caja';
+  $('cashier-order-shortcuts').hidden=role!=='caja';$('web-orders-panel').hidden=role!=='caja';
   $('workspace').classList.toggle('cashier-ui',role==='caja');
   $('workspace').classList.toggle('waiter-ui',role==='mesero');
   $('workspace').classList.toggle('admin-ui',role==='administrador');
@@ -546,6 +569,7 @@ function clientReady(){
 }
 function clearPrivateScreen(){
   stopLiveOrders();
+  webClear();
   clubOps.reset();
   requestToken++;
   user=null;role='';orders=[];current=null;catalog=[];categories=[];saved=[];draft=[];cambios=[];
@@ -586,6 +610,7 @@ async function validateSession(token=++authEpoch,expectedId=null,preserveCurrent
   }
   if(preserveCurrent&&priorId===data.user.id&&priorRole===profile.data.rol){
     $('workspace').hidden=false;
+    void webRefresh(true);
     if(!$('home').hidden)await refreshHome();
     return token===authEpoch;
   }
@@ -646,6 +671,7 @@ function queueLiveRefresh(){
   },250);
 }
 function liveTick(){
+  void webRefresh();
   if(!autoHomeAllowed()||homeFlight)return;
   const gap=liveConnected&&!liveOffline?20000:10000;
   if(Date.now()-lastHomeSuccess>=gap)void refreshHome({automatic:true});
@@ -655,6 +681,7 @@ async function startLiveOrders(){
   if(!role||!user)return;
   const generation=liveGeneration,client=db;
   syncBadge();
+  void webRefresh(true);
   // Respaldo aun si el canal no está habilitado, se cae o pierde una notificación.
   liveInterval=setInterval(liveTick,10000);
   if(!client?.channel)return;
@@ -666,11 +693,11 @@ async function startLiveOrders(){
     const channel=client.channel(LIVE_TOPIC,{config:{private:true}});
     liveChannel=channel;liveClient=client;
     channel.on('broadcast',{event:'pedidos'},()=>{
-      if(generation===liveGeneration&&liveChannel===channel)queueLiveRefresh();
+      if(generation===liveGeneration&&liveChannel===channel){queueLiveRefresh();void webRefresh(true);}
     }).subscribe(state=>{
       if(generation!==liveGeneration||liveChannel!==channel)return;
       liveConnected=state==='SUBSCRIBED';syncBadge();
-      if(liveConnected)queueLiveRefresh();
+      if(liveConnected){queueLiveRefresh();void webRefresh(true);}
       else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state))queueLiveRefresh();
     });
   }catch{
@@ -679,6 +706,7 @@ async function startLiveOrders(){
 }
 async function refreshHome(options={}){
   const automatic=options?.automatic===true;
+  if(!automatic)void webRefresh(true);
   if(!homeOnScreen()||(automatic&&!autoHomeAllowed()))return;
   if(homeFlight){
     // Coalesce overlapping requests; a signal received while loading requests one more read.
@@ -704,7 +732,7 @@ async function readHomeOrders(flight,automatic){
     }
   }
   let r;
-  try{r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,estado,creado_en,forma_pago,cerrado_en,numero_recibo,subtotal_cobrado,total_cobrado').eq('estado','abierto').order('creado_en',{ascending:false})}
+  try{r=await db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,estado,creado_en,forma_pago,cerrado_en,numero_recibo,subtotal_cobrado,total_cobrado,web_reference,web_payment,web_verified_amount,web_member_code').eq('estado','abierto').order('creado_en',{ascending:false})}
   catch(e){r={error:e}}
   if(homeFlight!==flight||flight.token!==requestToken||!homeOnScreen())return;
   if(r.error){
@@ -785,7 +813,10 @@ function renderProducts(){const area=$('product-list');area.replaceChildren();le
   if(!list.length){area.append(make('p','muted','No hay productos activos en esta categoría.'));return}
   for(const p of list){let r=make('div','product'),b=make('button','product-open'),info=make('div','product-copy');b.type='button';b.setAttribute('aria-label','Elegir '+p.title);info.append(make('strong','',p.title),make('small','',p.options.length>1?'Desde '+money(Math.min(...p.options.map(priceOf))):money(priceOf(p.options[0]))));let plus=make('span','plus','+');b.append(info,plus);b.addEventListener('click',()=>chooseProduct(p));r.append(b);area.append(r)}
 }
+function transferLocked(){return current?.customer?.web_verified_amount!=null}
 function setCustomerFields(){const existing=!!current.id;const d=current.customer||{};
+  $('web-catalog-card').classList.toggle('web-locked',transferLocked());$('web-order-verified').hidden=!d.web_reference;
+  $('web-order-verified').textContent=d.web_reference?'Pedido web #'+d.web_reference+' · '+(d.web_verified_amount!=null?'Transferencia verificada '+money(d.web_verified_amount)+'. Productos bloqueados; abre el resumen para imprimir la comanda.':('Pago elegido: '+(d.web_payment==='transferencia'?'Transferencia':'Efectivo'))):'';
   $('customer-card').hidden=current.tipo==='mesa';$('delivery-fields').hidden=current.tipo!=='domicilio';
   $('customer-name').value=d.nombre_cliente||'';$('customer-phone').value=d.telefono_cliente||'';$('customer-address').value=d.direccion_cliente||'';$('delivery-fee').value=d.costo_domicilio||0;
   for(const id of ['customer-name','customer-phone','customer-address','delivery-fee'])$(id).disabled=existing;
@@ -807,13 +838,13 @@ async function findOpenTable(n){const r=await db.from('majjos_orders').select('i
 async function openOrder(tipo,mesa=null,id=null){
   if(!canTakeOrder(tipo)||(role==='caja'&&mesa!==null))return;
   const token=++requestToken;
-  current={tipo,mesa_id:mesa,id:id||null,customer:null};catalog=[];categories=[];saved=[];cambios=[];draft=[];category='';configEdit=null;
+  current={tipo,mesa_id:mesa,id:id||null,customer:null};$('web-catalog-card').classList.toggle('web-locked',false);$('web-order-verified').hidden=true;catalog=[];categories=[];saved=[];cambios=[];draft=[];category='';configEdit=null;
   $('order-name').textContent=orderLabel(current);$('product-search').value='';$('product-list').replaceChildren();$('category-list').replaceChildren();
   $('config-modal').hidden=true;$('cart-modal').hidden=true;show('order-page');status('order-status','Cargando productos…');updateCartBadge();window.scrollTo(0,0);
   try{
     // Las mesas disponibles abren el menú SIN crear un pedido vacío.
     const results=await Promise.all([
-      id?db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio').eq('id',id).eq('estado','abierto').limit(1).then(r=>r.error?Promise.reject(r.error):r.data?.[0]||null):tipo==='mesa'?findOpenTable(mesa):Promise.resolve(null),
+      id?db.from('majjos_orders').select('id,tipo,mesa_id,nombre_cliente,telefono_cliente,direccion_cliente,costo_domicilio,creado_en,web_reference,web_payment,web_verified_amount,web_member_code').eq('id',id).eq('estado','abierto').limit(1).then(r=>r.error?Promise.reject(r.error):r.data?.[0]||null):tipo==='mesa'?findOpenTable(mesa):Promise.resolve(null),
       db.from('categories').select('id,name').eq('active',true).order('name'),
       db.from('products').select('id,name,category_id,price,sort_order,promotion_active,promotion_type,promotion_value,promotion_start,promotion_end,promotion_days,promotion_hour_start,promotion_hour_end').eq('active',true).order('sort_order',{ascending:true})
     ]);
@@ -830,12 +861,14 @@ async function openOrder(tipo,mesa=null,id=null){
   }catch(e){if(token===requestToken)status('order-status','No se pudo cargar el pedido: '+formatError(e),true)}
 }
 function chooseProduct(g){
+  if(transferLocked())return;
   configEdit=null;selected=g;variant=g.options.find(x=>{const m=isBurger(x.name);return m&&/^(Solo|Sin\s+papas)$/i.test(m[2])})||g.options[0];
   quantity=1;extraIds=new Set();configPanel='';$('item-note').value='';$('config-name').textContent=g.title;
   $('add-draft').textContent='Agregar al pedido';$('qty-plus').disabled=false;$('qty-minus').disabled=false;
   renderVariants();renderConfigTools();$('config-modal').hidden=false;
 }
 function startEdit(kind, key){
+  if(transferLocked()){toast('Transferencia verificada: consulta al administrador para cambiar el pedido.');return;}
   const record=kind==='saved'?saved.find(x=>x.id===key):draft[key];
   if(!record)return;
   const pid=kind==='saved'?record.product_id:record.product.id;
@@ -892,7 +925,7 @@ async function applyEdit(){
   finally{savingEdit=false;$('add-draft').disabled=false}
 }
 function renderVariants(){let area=$('variant-list');area.replaceChildren();if(selected.options.length>1){area.append(make('label','','¿Cómo la quieres?'));const grid=make('div','choice-grid');const rank=p=>/^con\s+papas$/i.test(isBurger(p.name)?.[2]||'')?1:0;for(const p of [...selected.options].sort((a,b)=>rank(a)-rank(b))){let m=isBurger(p.name);let b=make('button','choice'+(variant?.id===p.id?' picked':''));b.type='button';const label=m?(/^con\s+papas$/i.test(m[2])?'Con papas':'Sin papas'):'Opción';b.append(make('span','',label),make('small','',money(priceOf(p))));b.addEventListener('click',()=>{variant=p;renderVariants();renderConfigTools()});grid.append(b)}area.append(grid)}$('qty-value').textContent=quantity;$('config-price').textContent=money(unitPrice()*quantity)}
-function addDraft(){if(!variant||!current||configEdit)return;const note=$('item-note').value.trim();const extras=selectedExtras(),extraSignature=extras.map(a=>a.id).sort().join('|');const x=draft.find(x=>x.product.id===variant.id&&x.note===note&&x.extras.map(a=>a.id).sort().join('|')===extraSignature);if(x)x.cantidad+=quantity;else draft.push({product:variant,cantidad:quantity,note,extras});$('config-modal').hidden=true;updateCartBadge();toast('Producto agregado al pedido')}
+function addDraft(){if(!variant||!current||configEdit||transferLocked())return;const note=$('item-note').value.trim();const extras=selectedExtras(),extraSignature=extras.map(a=>a.id).sort().join('|');const x=draft.find(x=>x.product.id===variant.id&&x.note===note&&x.extras.map(a=>a.id).sort().join('|')===extraSignature);if(x)x.cantidad+=quantity;else draft.push({product:variant,cantidad:quantity,note,extras});$('config-modal').hidden=true;updateCartBadge();toast('Producto agregado al pedido')}
 function renderCart(){
   const old=$('saved-items'),un=$('draft-items'),tot=$('cart-totals');
   old.replaceChildren();un.replaceChildren();tot.replaceChildren();
@@ -905,9 +938,9 @@ function renderCart(){
       if(p.observaciones)r.append(make('small','','Obs.: '+p.observaciones));
       r.append(make('small','',p.estado_comanda==='enviada'?'Comanda enviada · cambios requieren aviso nuevo':'Comanda pendiente'));
       const b=make('button','edit-item','✏️ Editar'+(p.cantidad>1?' una unidad':' producto'));b.type='button';
-      b.addEventListener('click',()=>startEdit('saved',p.id));r.append(b);
+      b.addEventListener('click',()=>startEdit('saved',p.id));b.hidden=transferLocked();r.append(b);
       const remove=make('button','edit-item remove-item','🗑️ Retirar 1');remove.type='button';
-      remove.addEventListener('click',()=>removeSaved(p.id));r.append(remove);old.append(r);
+      remove.addEventListener('click',()=>removeSaved(p.id));remove.hidden=transferLocked();r.append(remove);old.append(r);
     }
   }
   un.append(make('h3','section-label','PRODUCTOS NUEVOS'));
@@ -930,7 +963,7 @@ function renderCart(){
   });
   const pending=saved.filter(x=>x.estado_comanda==='pendiente');
   const queue=$('kitchen-queue');queue.replaceChildren();
-  $('kitchen-actions').hidden=!(pending.length||cambios.length);
+  $('kitchen-actions').hidden=!(pending.length||cambios.length);$('keep-adding').hidden=transferLocked();
   if(pending.length||cambios.length){
     const alert=make('div','kitchen-alert');
     alert.append(make('strong','','🔔 Pendiente de comunicar a cocina'));
@@ -942,7 +975,7 @@ function renderCart(){
   addTotal(tot,'TOTAL',savedSum()+draftSum()+getFee());updateCartBadge();
 }
 async function removeSaved(id){
-  if(!current?.id||savingEdit||!canTakeOrder(current.tipo))return;
+  if(!current?.id||savingEdit||!canTakeOrder(current.tipo)||transferLocked())return;
   const line=saved.find(x=>x.id===id);if(!line)return;
   if(!confirm('¿Retirar UNA unidad de '+line.nombre_producto+'?'+(line.estado_comanda==='enviada'?' Debes avisar a cocina del cambio.':'')))return;
   savingEdit=true;
@@ -961,7 +994,7 @@ function readCustomer(){if(current.tipo==='mesa')return {};
   return {nombre_cliente:name,telefono_cliente:phone,direccion_cliente:address,costo_domicilio:fee};
 }
 async function saveOrder(){
-  if(saving||!current||!draft.length||!canTakeOrder(current.tipo))return;
+  if(saving||!current||!draft.length||!canTakeOrder(current.tipo)||transferLocked())return;
   saving=true;updateCartBadge();status('save-status','Guardando pedido…');
   try{
     const customer=current.id?{}:readCustomer();
@@ -996,7 +1029,9 @@ async function printKitchen(){
   if(!waiting.length&&!cambios.length)return;
   const a=$('print-area');a.replaceChildren();
   a.append(make('h2','thermal-title','MAJJOS · COCINA'),make('div','thermal-dest',orderLabel(current)),make('div','','Hora: '+colombiaDateTime()));
-  if(current.tipo==='domicilio'&&current.customer){a.append(make('div','','Cliente: '+str(current.customer.nombre_cliente)),make('div','','Celular: '+str(current.customer.telefono_cliente)),make('div','','Dirección: '+str(current.customer.direccion_cliente)))}
+  const customer=current.customer;
+  if(customer?.web_reference){a.append(make('div','','Pedido web #'+customer.web_reference),make('div','','Pedido tomado: '+colombiaDateTime(customer.creado_en)),make('div','','Pago: '+(customer.web_payment==='transferencia'?'Transferencia verificada':'Efectivo')))}
+  if(current.tipo!=='mesa'&&customer){a.append(make('div','','Cliente: '+str(customer.nombre_cliente)));if(customer.telefono_cliente)a.append(make('div','','Celular: '+str(customer.telefono_cliente)));if(current.tipo==='domicilio')a.append(make('div','','Dirección: '+str(customer.direccion_cliente)))}
   if(waiting.length){
     a.append(make('h3','pr-line','PRODUCTOS NUEVOS'));
     for(const x of waiting){
@@ -1039,7 +1074,7 @@ async function confirmKitchen(){
   finally{$('confirm-kitchen').disabled=false}
 }
 function backHome(){if(saving)return;if(draft.length&&!confirm('Hay productos sin guardar. ¿Descartarlos y volver?'))return;current=null;draft=[];saved=[];$('cart-modal').hidden=true;$('config-modal').hidden=true;show('home');refreshHome();window.scrollTo(0,0)}
-async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment='efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
+async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment=order.web_payment==='transferencia'?'transferencia':'efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
   try{const [items,totals]=await Promise.all([
     db.from('majjos_order_items').select('id,nombre_producto,cantidad,precio_unitario,adiciones,observaciones,estado_comanda,anulado_en').eq('order_id',order.id).is('anulado_en',null),
     db.rpc('majjos_total_pedido',{p_pedido:order.id})
@@ -1049,8 +1084,11 @@ async function openBill(order){if(!['caja','administrador'].includes(role))retur
   }catch(e){status('cash-status','No se pudo cargar la cuenta: '+formatError(e),true)}
 }
 function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.order;
+  if(o.web_reference)a.append(make('p','web-tag','Pedido web #'+o.web_reference),make('p','muted','Pedido tomado: '+colombiaDateTime(o.creado_en)),make('p',o.web_verified_amount!=null?'web-verified':'muted',o.web_verified_amount!=null?'Transferencia verificada: '+money(o.web_verified_amount)+' · No volver a solicitar el pago.':'Pago elegido: Efectivo'));
   if(o.nombre_cliente)a.append(make('p','',o.nombre_cliente));
-  if(o.tipo==='domicilio')a.append(make('p','muted',str(o.telefono_cliente)+' · '+str(o.direccion_cliente)));
+  if(o.telefono_cliente)a.append(make('p','muted',str(o.telefono_cliente)));
+  if(o.tipo==='domicilio')a.append(make('p','muted',str(o.direccion_cliente)));
+  if(o.web_member_code)a.append(make('p','muted','Club MAJJOS · Código informado: '+o.web_member_code+' (verificar antes de vincular)'));
   if(!bill.items.length)a.append(make('p','muted','El pedido todavía no tiene productos.'));
   bill.items.forEach(i=>{let r=make('div','bill-item');let info=make('div');info.append(make('strong','',i.cantidad+' × '+i.nombre_producto));if(i.adiciones?.length)info.append(make('span','modifier',extraNames(i.adiciones)));if(i.observaciones)info.append(make('small','','Obs.: '+i.observaciones));r.append(info,make('div','',money(num(i.cantidad)*num(i.precio_unitario))));a.append(r)});
   const total=bill.totals;if(total){addTotal(a,'Subtotal',total.subtotal);if(num(total.domicilio))addTotal(a,'Domicilio',total.domicilio);addTotal(a,'TOTAL',total.total)}
@@ -1061,17 +1099,19 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   $('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';
   $('payment-options').hidden=!canCharge();
   $('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();
-  $('bill-help').textContent=!canCharge()&&!canceled&&!paid?'Solo Caja puede registrar cobros. Puedes cancelar el pedido si corresponde.':canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
-  $('charge').textContent=paid?'✓ Ya cobrado':o.tipo==='mesa'?'✓ Cobrar y liberar mesa':'✓ Cobrar pedido';
+  $('bill-help').textContent=!canCharge()&&!canceled&&!paid?'Solo Caja puede registrar cobros. Puedes cancelar el pedido si corresponde.':canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':o.web_verified_amount!=null?'Transferencia recibida y verificada. Después de confirmar cocina, registra el cobro una sola vez; no pidas otro pago.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
+  $('charge').textContent=paid?'✓ Ya cobrado':o.web_verified_amount!=null?'✓ Registrar pago ya verificado':o.tipo==='mesa'?'✓ Cobrar y liberar mesa':'✓ Cobrar pedido';
+  $('cash-edit-order').textContent=o.web_verified_amount!=null?'Ver pedido / enviar a cocina':'✏️ Editar pedido / enviar a cocina';
   $('charge').disabled=!canCharge()||paid||canceled||!total||!bill.items.length||charging||clubOps.isLinkBusy();
   clubOps.showBill();
   $('print-bill').disabled=!canCharge()||canceled||!total||!bill.items.length;
 }
-function renderPayment(){$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia')}
+function renderPayment(){const locked=bill?.order?.web_verified_amount!=null;if(locked)payment='transferencia';$('pay-cash').disabled=locked;$('pay-transfer').disabled=locked;$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia')}
 async function chargeOrder(){
   if(!canCharge()||charging||clubOps.isLinkBusy()||!bill?.totals||!bill.items.length||bill.order.estado!=='abierto')return;
   const expected=num(bill.totals.total);
-  if(!confirm('¿Confirmar cobro de '+money(expected)+' por '+payment+'?'+(bill.order.tipo==='mesa'?' Se liberará la mesa.':'')))return;
+  if(bill.order.web_verified_amount!=null&&(payment!=='transferencia'||num(bill.order.web_verified_amount)!==expected)){status('cash-status','El importe debe coincidir con la transferencia verificada. Consulta al administrador.',true);return;}
+  if(!confirm(bill.order.web_verified_amount!=null?'¿Registrar en Caja la transferencia ya verificada por '+money(expected)+'? No solicites un segundo pago.':'¿Confirmar cobro de '+money(expected)+' por '+payment+'?'+(bill.order.tipo==='mesa'?' Se liberará la mesa.':'')))return;
   charging=true;$('charge').disabled=true;status('cash-status','Comprobando importe y registrando el cobro…');
   try{
     const saleBill=bill, saleUser=user?.id;
@@ -1091,7 +1131,7 @@ async function chargeOrder(){
 }
 async function cancelOrder(){
   if(role!=='administrador'||charging||clubOps.isLinkBusy()||!bill||bill.order.estado!=='abierto')return;
-  if(!confirm('¿CANCELAR TODO EL PEDIDO '+orderLabel(bill.order)+' SIN COBRAR? Si fue enviado a cocina debes avisar de la cancelación.'))return;
+  if(!confirm('¿CANCELAR TODO EL PEDIDO '+orderLabel(bill.order)+' SIN REGISTRAR COBRO? '+(bill.order.web_verified_amount!=null?'ATENCIÓN: transferencia ya verificada de '+money(bill.order.web_verified_amount)+'. Confirma que gestionaste la devolución o conciliación bancaria. ':'')+'Si fue enviado a cocina debes avisar de la cancelación.'))return;
   $('cancel-order').disabled=true;
   try{
     const r=await db.rpc('majjos_cancelar_pedido',{p_pedido:bill.order.id});if(r.error)throw r.error;
@@ -1122,9 +1162,11 @@ function printBill(){
   const printed=paid?(o.cerrado_en&&Number.isFinite(Date.parse(o.cerrado_en))?colombiaDateTime(o.cerrado_en):'No disponible'):colombiaDateTime();
   a.append(make('div','',(paid?'Cobro: ':'Impresión: ')+printed));
   if(paid){a.append(make('div','','Recibo interno: #'+(o.numero_recibo||'anterior')),make('div','','Pago: '+(o.forma_pago==='transferencia'?'Transferencia':'Efectivo')))}
-  else a.append(make('div','','ESTADO: PENDIENTE DE PAGO'));
+  else a.append(make('div','',o.web_verified_amount!=null?'TRANSFERENCIA VERIFICADA · PENDIENTE DE REGISTRAR EL COBRO':'ESTADO: PENDIENTE DE PAGO'));
+  if(o.web_reference)a.append(make('div','','Pedido web #'+o.web_reference),make('div','','Forma elegida: '+(o.web_payment==='transferencia'?'Transferencia':'Efectivo')));
   if(o.nombre_cliente)a.append(make('div','','Cliente: '+o.nombre_cliente));
-  if(o.tipo==='domicilio'){a.append(make('div','','Teléfono: '+str(o.telefono_cliente)),make('div','','Dirección: '+str(o.direccion_cliente)))}
+  if(o.telefono_cliente)a.append(make('div','','Teléfono: '+str(o.telefono_cliente)));
+  if(o.tipo==='domicilio')a.append(make('div','','Dirección: '+str(o.direccion_cliente)));
   for(const x of bill.items){
     const r=make('div','pr-line');r.append(make('strong','',x.cantidad+' × '+x.nombre_producto));
     if(x.adiciones?.length)r.append(make('div','',extraNames(x.adiciones)));
@@ -1371,7 +1413,7 @@ async function signOut(){
   }finally{authBusy=false;$('login-button').disabled=false}
 }
 function wire(){
-  clubOps.wire();
+  clubOps.wire();webWire();
   $('login-form').addEventListener('submit',async e=>{
     e.preventDefault();if(authBusy)return;
     authBusy=true;const token=++authEpoch;
@@ -1425,7 +1467,7 @@ $('open-inventory').addEventListener('click',()=>{if(role==='administrador')loca
   $('cancel-order').addEventListener('click',cancelOrder);$('print-cancel').addEventListener('click',printCancelTicket);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!authBusy)validateSession(++authEpoch,null,true)});
   window.addEventListener('pageshow',e=>{if(e.persisted&&role&&!authBusy)validateSession(++authEpoch,null,true)});
-  window.addEventListener('online',()=>queueLiveRefresh());
+  window.addEventListener('online',()=>{queueLiveRefresh();void webRefresh(true)});
 }
 /* CLUB MAJJOS PERSONAL — all mutations are authorized by Supabase/RLS. */
 const clubOps=(()=>{
@@ -1502,7 +1544,7 @@ const clubOps=(()=>{
    if(!billConfig)billConfig={activo:false};
    billState=null;showBill();$('club-bill').hidden=false;$('club-bill-form').hidden=true;
    status('club-bill-status','No se pudo consultar el Club. Puedes cobrar normalmente; no prometas puntos sin verificar la cuenta.',true);
-  }else showBill();
+  }else {showBill();if(o.estado==='abierto'&&!billState?.vinculado&&/^\d{6}$/.test(o.web_member_code||''))$('club-socio-id').value=o.web_member_code;}
  }
  function lockLink(on){
   linkBusy=on;showBill();
@@ -1699,7 +1741,140 @@ const clubOps=(()=>{
  return {reset,session,beginBill,showBill,afterCharge,receiptText,isLinkBusy:()=>linkBusy,wire};
 })();
 
+/* Pedidos web: solo Caja lee solicitudes; nunca se modifica un carrito o cobro en uso. */
+let webRows=[],webSeen=null,webFlight=null,webQueued=false,webEpoch=0,webReview=null,webBusy=false,webAudio=null,webLastRead=0;
+function webClear(){
+ webEpoch++;webRows=[];webSeen=null;webFlight=null;webQueued=false;webReview=null;webBusy=false;webLastRead=0;
+ if(webAudio){try{void webAudio.close()}catch{}webAudio=null}
+ $('web-alert').hidden=true;$('web-orders-panel').hidden=true;$('web-list').replaceChildren();
+ $('web-review').hidden=true;$('web-review-details').replaceChildren();$('web-sound').textContent='Activar sonido';
+ status('web-status','');status('web-review-status','');
+}
+function webBeep(){
+ if(!webAudio||webAudio.state!=='running'||document.hidden)return;
+ try{const o=webAudio.createOscillator(),g=webAudio.createGain();o.type='sine';o.frequency.value=820;g.gain.value=.12;o.connect(g);g.connect(webAudio.destination);o.start();o.stop(webAudio.currentTime+.18)}catch{}
+}
+async function webEnableSound(){
+ if(role!=='caja')return;
+ try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error();if(!webAudio)webAudio=new Audio();await webAudio.resume();$('web-sound').textContent='Sonido activado ✓';webBeep()}catch{toast('Activa el sonido de tu dispositivo; los pedidos seguirán apareciendo.')}
+}
+function webAllowed(){return role==='caja'&&!!user&&!document.hidden&&!$('workspace').hidden}
+function webRefresh(force=false){
+ if(!webAllowed())return Promise.resolve();
+ if(webFlight){if(force)webQueued=true;return webFlight}
+ if(!force&&Date.now()-webLastRead<9000)return Promise.resolve();
+ const gen=webEpoch,owner=user.id;
+ const job=(async()=>{
+  try{
+   const r=await db.from('majjos_pedidos_web').select('id,referencia,creado_en,estado,tipo,nombre,telefono,direccion,pago,subtotal,detalle,socio').eq('estado','pendiente').order('creado_en',{ascending:true}).limit(80);
+   if(gen!==webEpoch||role!=='caja'||user?.id!==owner)return;
+   if(r.error)throw r.error;
+   const list=Array.isArray(r.data)?r.data:[];
+   const incoming=webSeen!==null&&list.some(x=>!webSeen.has(x.id));
+   const sig=JSON.stringify(list),changed=webSeen===null||sig!==JSON.stringify(webRows);
+   webRows=list;webSeen=new Set(list.map(x=>x.id));webLastRead=Date.now();
+   $('web-orders-panel').hidden=false;$('web-alert').hidden=!list.length;
+   $('web-alert-text').textContent=list.length+' '+(list.length===1?'solicitud web por confirmar':'solicitudes web por confirmar');
+   if(changed)webRender();
+   status('web-status',list.length?'Compara cada referencia con el mensaje recibido en WhatsApp.':'No hay solicitudes web pendientes.');
+   if(incoming)webBeep();
+  }catch(e){
+   if(gen!==webEpoch||role!=='caja'||user?.id!==owner)return;
+   $('web-orders-panel').hidden=false;status('web-status','No se pudo consultar la bandeja web. Actualiza para verificar antes de aceptar: '+formatError(e),true);
+   $('web-list').replaceChildren();$('web-alert').hidden=true;webSeen=null;
+  }
+ })();
+ webFlight=job;
+ void job.finally(()=>{if(gen!==webEpoch||webFlight!==job)return;webFlight=null;if(webQueued){webQueued=false;void webRefresh(true)}});
+ return job;
+}
+function webRender(){
+ const list=$('web-list');list.replaceChildren();$('web-count').textContent=String(webRows.length);
+ for(const r of webRows){
+  const box=make('article','web-request'),top=make('div','web-request-head'),info=make('div');
+  info.append(make('strong','','#'+r.referencia),make('p','muted',orderLabel(r)+' · '+r.nombre),make('small','muted',colombiaDateTime(r.creado_en)));
+  top.append(info,make('span','web-tag',r.pago==='transferencia'?'Transferencia':'Efectivo'));
+  const total=make('div','web-request-total');total.append(make('strong','',money(r.subtotal)),make('small','muted',r.tipo==='domicilio'?' + domicilio por confirmar':'Total productos'));
+  const b=make('button','primary','Revisar solicitud');b.type='button';b.addEventListener('click',()=>webOpen(r));box.append(top,total,b);list.append(box);
+ }
+}
+function webOpen(r){
+ if(role!=='caja'||webBusy||!webRows.some(x=>x.id===r.id))return;
+ webReview=r;$('web-review').hidden=false;$('web-review-title').textContent='Pedido web #'+r.referencia;
+ const a=$('web-review-details');a.replaceChildren();
+ a.append(make('p','',orderLabel(r)+' · '+colombiaDateTime(r.creado_en)),make('strong','',r.nombre),make('p','muted','Celular: '+r.telefono));
+ if(r.tipo==='domicilio')a.append(make('p','muted','Dirección: '+r.direccion));
+ if(r.socio)a.append(make('p','muted','Club MAJJOS · Código informado: '+r.socio+' (verificar al cobrar)'));
+ a.append(make('p','web-tag',r.pago==='transferencia'?'Pago elegido: Transferencia':'Pago elegido: Efectivo'));
+ for(const i of r.detalle||[]){
+  const row=make('div','bill-item'),info=make('div');
+  info.append(make('strong','',i.cantidad+' × '+i.nombre));
+  if(i.adiciones?.length)info.append(make('small','modifier',extraNames(i.adiciones)));
+  if(i.observaciones)info.append(make('small','',i.observaciones));
+  row.append(info,make('strong','',money(num(i.precio_unitario)*i.cantidad)));a.append(row);
+ }
+ addTotal(a,'Subtotal productos',r.subtotal);
+ $('web-fee-wrap').hidden=r.tipo!=='domicilio';$('web-fee').value=r.tipo==='domicilio'?'':'0';
+ $('web-whatsapp').checked=false;$('web-transfer').checked=false;
+ $('web-transfer-wrap').hidden=r.pago!=='transferencia';
+ $('web-accept').textContent='Aceptar pedido y abrir comanda';
+ status('web-review-status','');webReviewTotal();
+}
+function webReviewTotal(reset=false){
+ if(!webReview)return;
+ if(reset===true){$('web-whatsapp').checked=false;$('web-transfer').checked=false}
+ const fee=webReview.tipo==='domicilio'?Number($('web-fee').value):0;
+ const valid=webReview.tipo!=='domicilio'||($('web-fee').value.trim()!==''&&Number.isInteger(fee)&&fee>=0&&fee<=100000);
+ $('web-review-total').textContent=valid?money(num(webReview.subtotal)+fee):'Confirma domicilio';
+ $('web-accept').disabled=webBusy||!valid||!$('web-whatsapp').checked||(webReview.pago==='transferencia'&&!$('web-transfer').checked);
+ $('web-discard').disabled=webBusy;$('web-close').disabled=webBusy;$('web-fee').disabled=webBusy;
+ $('web-whatsapp').disabled=webBusy;$('web-transfer').disabled=webBusy;
+}
+function webClose(){if(webBusy)return;webReview=null;$('web-review').hidden=true;$('web-review-details').replaceChildren()}
+async function webAccept(){
+ if(role!=='caja'||webBusy||!webReview||$('web-accept').disabled)return;
+ const r=webReview,gen=webEpoch,fee=r.tipo==='domicilio'?Number($('web-fee').value):0;
+ const total=num(r.subtotal)+fee;
+ if(!confirm('¿Confirmar pedido #'+r.referencia+' por '+money(total)+'?'+(r.pago==='transferencia'?' Verifica que ese dinero ingresó a la cuenta de MAJJOS.':'')))return;
+ webBusy=true;webReviewTotal();status('web-review-status','Aceptando solicitud una sola vez…');
+ try{
+  const res=await db.rpc('majjos_web_aceptar',{p_id:r.id,p_domicilio:fee,p_total:total,p_whatsapp:$('web-whatsapp').checked,p_transferencia_verificada:r.pago==='transferencia'&&$('web-transfer').checked});
+  if(gen!==webEpoch||role!=='caja')return;
+  if(res.error)throw res.error;
+  if(!res.data?.pedido||!['para_llevar','domicilio'].includes(res.data.tipo))throw Error('No se confirmó el pedido');
+  webBusy=false;webClose();void webRefresh(true);
+  await openOrder(res.data.tipo,null,res.data.pedido);
+  if(gen!==webEpoch||role!=='caja')return;
+  if(current?.id===res.data.pedido&&saved.length){renderCart();$('cart-modal').hidden=false;status('save-status','Pedido web confirmado. Imprime la comanda y confirma cocina avisada.');}
+  toast('Pedido web confirmado · #'+r.referencia);
+ }catch(e){if(gen===webEpoch){status('web-review-status','No se confirmó la aceptación: '+formatError(e)+'. Reintenta con la misma referencia o verifica la cuenta en Caja.',true)}}
+ finally{if(gen===webEpoch){webBusy=false;webReviewTotal()}}
+}
+async function webDiscard(){
+ if(role!=='caja'||webBusy||!webReview)return;
+ if(!confirm('¿Descartar la solicitud #'+webReview.referencia+' SIN crear una venta? Si el cliente transfirió, verifica y gestiona el dinero antes.'))return;
+ const r=webReview,gen=webEpoch;webBusy=true;webReviewTotal();
+ try{
+  const res=await db.rpc('majjos_web_descartar',{p_id:r.id});
+  if(gen!==webEpoch)return;
+  if(res.error)throw res.error;
+  if(res.data!==true)throw Error('La solicitud ya se gestionó');
+  webBusy=false;webClose();void webRefresh(true);toast('Solicitud descartada; no se creó una venta');
+ }catch(e){if(gen===webEpoch)status('web-review-status',formatError(e),true)}
+ finally{if(gen===webEpoch){webBusy=false;webReviewTotal()}}
+}
+function webWire(){
+ $('web-sound').addEventListener('click',webEnableSound);
+ $('web-close').addEventListener('click',webClose);
+ $('web-fee').addEventListener('input',()=>webReviewTotal(true));
+ $('web-whatsapp').addEventListener('change',()=>webReviewTotal());
+ $('web-transfer').addEventListener('change',()=>webReviewTotal());
+ $('web-accept').addEventListener('click',webAccept);
+ $('web-discard').addEventListener('click',webDiscard);
+}
+
 wire();if(clientReady())validateSession().catch(e=>status('login-status','Error de conexión: '+formatError(e),true));
+
 </script>
 </body>
 </html>
