@@ -273,6 +273,55 @@
   #workspace #cash-detail > :is(#cash-edit-order,#club-bill,.card:last-child) {grid-column:2;margin:0!important}
 }
 
+
+/* MAJJOS Premium — screen only */
+@media screen {
+:root{--paper:#f7f3ed;--line:#e6ded3;--ink:#201f1d;--orange:#e87524}
+body{background:var(--paper)}
+#workspace>.head{background:#171717;box-shadow:0 3px 12px #0002;min-height:78px;padding:14px clamp(16px,3vw,42px)}
+#workspace>.head .brand{color:#fffaf0} #workspace>.head .brand b{color:#e87524}
+#workspace>.head .brand:after{content:'Personal';font-size:14px;font-weight:650;letter-spacing:0;margin-left:12px;color:#fffaf0}
+#workspace .card,#workspace #home .cashier-pending-panel,#workspace #home .waiter-salon{border:1px solid #e5ded4;border-radius:20px;background:#fff;box-shadow:0 5px 18px #33220e0a}
+#workspace .primary{background:#e87524;color:#171717;border-radius:12px;box-shadow:0 3px 8px #e8752426}
+#workspace .outline{border:1px solid #e5ded4;background:#fff;color:#292522}
+#workspace .field{border-color:#dcd3c7;border-radius:12px}
+#workspace #home .cashier-shortcut{border-radius:19px;min-height:138px;padding:18px;box-shadow:0 4px 14px #33220e0c;background:#fff7eb;border-color:#e9b77f}
+#workspace #home .cashier-delivery{background:#fff;border-color:#e5ded4}
+#workspace #home .cashier-icon{color:#b64c09;background:#fff0dc;width:44px;height:44px}
+#workspace #home .cashier-shortcut strong{font-size:19px}
+#workspace #home .cashier-shortcut small{font-size:13px}
+#workspace #home .cashier-pending-heading h2{font-size:18px}
+#workspace #home .cashier-empty{background:#faf8f4;border:0;padding:30px 12px}
+#workspace #home .cashier-empty-icon{width:48px;height:48px;font-size:24px}
+#workspace #home #club-open-redeem{border-radius:18px;padding:16px;box-shadow:0 4px 14px #33220e0c}
+#workspace #home .title-row{margin-bottom:22px}
+#workspace #home h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.2px}
+#workspace #home .eyebrow{color:#a84b0b}
+#workspace button:not(:disabled){transition:background-color .15s,border-color .15s,box-shadow .15s}
+@media(hover:hover){#workspace .cashier-shortcut:hover,#workspace .admin-tool:hover,#workspace .open-order:hover{border-color:#e87524;box-shadow:0 5px 16px #e8752420}}
+.premium-nav{background:#202020;color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:20px}
+.premium-nav summary{cursor:pointer;font-weight:750;padding:6px;min-height:36px}
+.premium-nav-links{display:flex;flex-wrap:wrap;gap:5px}
+.premium-nav a{color:#fff;text-decoration:none;padding:12px;border-radius:9px;font-size:14px;font-weight:650;display:block}
+.premium-nav a:first-child{background:#e87524;color:#171717}
+.premium-nav a:hover{background:#414141;color:#fff}
+.premium-nav .nav-caja,.premium-nav .nav-admin,.premium-nav .nav-mesero{display:none}
+.cashier-ui .premium-nav .nav-caja,.admin-ui .premium-nav .nav-admin,.waiter-ui .premium-nav .nav-mesero{display:block}
+#workspace #home :is(#cash-orders,#web-orders-panel,#table-list,#admin-tools){scroll-margin-top:20px}
+@media(min-width:1050px){
+#workspace #home{position:relative;max-width:1600px;padding:32px 32px 32px 250px;min-height:calc(100dvh - 78px)}
+.premium-nav{position:absolute;left:0;top:0;bottom:0;width:218px;border-radius:0;margin:0;padding:22px 14px;background:#202020}
+.premium-nav-links{display:grid;gap:8px}.premium-nav summary{margin-bottom:12px}
+#workspace.cashier-ui #caja-home:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+#workspace.cashier-ui #caja-home > #cashier-order-shortcuts{grid-column:1/-1;grid-row:1}
+#workspace.cashier-ui #caja-home > #club-open-redeem{grid-column:1/-1;grid-row:2}
+#workspace.cashier-ui #caja-home > .cashier-pending-panel{grid-column:1;grid-row:3;min-height:220px;padding:20px}
+#workspace.cashier-ui #caja-home > #web-orders-panel{grid-column:2;grid-row:3;min-height:220px;padding:20px}
+#workspace.admin-ui #caja-home > .cashier-pending-panel{grid-row:1 / span 2}
+}
+@media(max-width:699px){#workspace>.head .brand:after{display:none}.premium-nav{padding:5px 10px}.premium-nav-links{gap:3px}.premium-nav a{padding:10px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){#workspace button{transition:none!important}}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -293,7 +342,7 @@
 <div id="workspace" hidden>
   <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><small id="active-user" style="display:block;color:#fffaf0;overflow-wrap:anywhere"></small><button id="logout" type="button">Cerrar sesión</button></div></header>
   <div id="web-alert" class="web-banner" role="status" aria-live="polite" hidden>📲 <span id="web-alert-text"></span><small> · Revisa la bandeja de Caja</small></div>
-  <div id="home" class="page">
+  <div id="home" class="page"><nav class="premium-nav" aria-label="Accesos del sistema"><details open><summary>Menú</summary><div class="premium-nav-links"><a href="#home">⌂ &nbsp; Inicio</a><a class="nav-caja" href="#cash-orders">▤ &nbsp; Pedidos</a><a class="nav-caja" href="#web-orders-panel">▣ &nbsp; Pedidos web</a><a class="nav-mesero" href="#table-list">▦ &nbsp; Mesas</a><a class="nav-admin" href="#admin-tools">▥ &nbsp; Gestión</a><a class="nav-admin" href="#cash-orders">▤ &nbsp; Pedidos abiertos</a></div></details></nav>
     <p class="note" id="home-technical-note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
     <div id="mesero-home" hidden>
