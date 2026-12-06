@@ -1074,7 +1074,7 @@ async function confirmKitchen(){
   finally{$('confirm-kitchen').disabled=false}
 }
 function backHome(){if(saving)return;if(draft.length&&!confirm('Hay productos sin guardar. ¿Descartarlos y volver?'))return;current=null;draft=[];saved=[];$('cart-modal').hidden=true;$('config-modal').hidden=true;show('home');refreshHome();window.scrollTo(0,0)}
-async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment=order.web_payment==='transferencia'?'transferencia':'efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
+async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('cancel-order').disabled=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment=order.web_payment==='transferencia'?'transferencia':'efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
   try{const [items,totals]=await Promise.all([
     db.from('majjos_order_items').select('id,nombre_producto,cantidad,precio_unitario,adiciones,observaciones,estado_comanda,anulado_en').eq('order_id',order.id).is('anulado_en',null),
     db.rpc('majjos_total_pedido',{p_pedido:order.id})
@@ -1094,6 +1094,7 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   const total=bill.totals;if(total){addTotal(a,'Subtotal',total.subtotal);if(num(total.domicilio))addTotal(a,'Domicilio',total.domicilio);addTotal(a,'TOTAL',total.total)}
   const paid=o.estado==='cobrado', canceled=o.estado==='cancelado';
   $('cancel-order').hidden=role!=='administrador'||paid||canceled;
+  $('cancel-order').disabled=role!=='administrador'||o.estado!=='abierto'||!total||charging||clubOps.isLinkBusy();
   $('print-cancel').hidden=role!=='administrador'||!canceled;
   $('cash-edit-order').hidden=role!=='caja'||!canTakeOrder(o.tipo)||paid||canceled;
   $('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';
