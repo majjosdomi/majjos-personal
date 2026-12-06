@@ -233,6 +233,46 @@
 .web-locked #product-search,.web-locked #category-list,.web-locked #product-list{display:none!important}.web-banner{position:sticky;top:0;z-index:8;background:#fff1d9;border:1px solid #e7c47e;border-radius:14px;margin:14px auto 0;max-width:min(940px,calc(100% - 32px));padding:12px 14px;display:flex;gap:9px;align-items:center;font-size:14px;font-weight:800;color:#855018}
 .web-banner[hidden]{display:none!important}.web-request{border:1px solid #e4d9cd;border-radius:16px;padding:14px;background:white;margin-top:10px;display:grid;gap:10px}.web-request-head{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}.web-request-head p{margin:5px 0}.web-tag{display:inline-block;background:#fff0d5;color:#90541c;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800}.web-request-total{display:grid;gap:3px}.web-request button{width:100%}.web-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.web-review-check{display:flex;gap:10px;align-items:flex-start;padding:12px;background:#fff7e7;border:1px solid #eddec7;border-radius:12px;margin:10px 0;font-size:14px;font-weight:700}.web-review-check input{width:21px;height:21px;flex:0 0 21px;accent-color:#f58220}.web-review-check[hidden]{display:none!important}.web-verified{margin:12px 0;background:#ebf5e8;padding:12px;border:1px solid #bedaba;border-radius:12px;color:#285a32;font-size:14px;font-weight:700}.web-verified[hidden]{display:none!important}
 
+
+/* MAJJOS: responsive screen layout; print and business logic unchanged. */
+@media screen and (min-width: 700px) {
+  #workspace > .page {width:100%;max-width:1440px;padding-left:clamp(20px,3vw,48px);padding-right:clamp(20px,3vw,48px)}
+  #workspace .page > *, #workspace .card, #workspace .fields > * {min-width:0}
+  #workspace .fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+  #workspace .category-scroll {flex-wrap:wrap;overflow-x:visible}
+  #workspace #product-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  #workspace #product-list .product {min-width:0;overflow-wrap:anywhere}
+  .modal {align-items:center;padding:16px}
+  .sheet {border-radius:23px;max-height:calc(100dvh - 32px)}
+  #workspace #club-redeem-page {max-width:760px}
+  #workspace #cash-orders,#workspace #other-orders {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #workspace #cash-orders > *,#workspace #other-orders > * {min-width:0;margin:0}
+  #workspace :is(#cash-orders,#other-orders) > .cashier-empty {grid-column:1/-1}
+}
+@media screen and (min-width: 1050px) {
+  #workspace #mesero-home:not([hidden]) {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px 24px;align-items:start}
+  #workspace #mesero-home > .waiter-salon {grid-row:span 3;margin:0}
+  #workspace #mesero-home > .cashier-section-title {margin:0}
+  #workspace #mesero-home > .shortcuts {margin:0}
+  #workspace #mesero-home #other-orders {grid-template-columns:1fr}
+  #workspace #caja-home:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px 24px;align-items:start}
+  #workspace #caja-home > :is(#cashier-order-shortcuts,#admin-tools,#club-open-redeem) {grid-column:1;margin:0!important}
+  #workspace #caja-home > #web-orders-panel {grid-column:2;margin:0}
+  #workspace #caja-home > .cashier-pending-panel {grid-column:2;grid-row:1 / span 3;margin:0}
+  #workspace #caja-home > #web-orders-panel {grid-row:4}
+  #workspace #caja-home #cash-orders {grid-template-columns:1fr}
+  #workspace #caja-home .admin-tool-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #workspace #caja-home .admin-sales {grid-column:1/-1}
+  #workspace #product-list {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #workspace :is(#history-page,#club-admin-page):not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;align-items:start}
+  #workspace :is(#history-page,#club-admin-page) > :not(.card) {grid-column:1/-1;justify-self:start}
+  #workspace :is(#history-page,#club-admin-page) > .card {margin:0}
+  #workspace #cash-detail:not([hidden]) {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 24px;align-items:start}
+  #workspace #cash-detail > :is(.eyebrow,h1,#back-cash) {grid-column:1/-1;justify-self:start;margin-bottom:0}
+  #workspace #cash-detail > #cash-details {grid-column:1;grid-row:4 / span 3;margin:0}
+  #workspace #cash-detail > :is(#cash-edit-order,#club-bill,.card:last-child) {grid-column:2;margin:0!important}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
