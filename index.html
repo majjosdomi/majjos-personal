@@ -398,7 +398,7 @@
     </div>
 
     <div class="card"><h2 id="payment-title">Forma de pago</h2><div class="pay-select" id="payment-options"><button class="choice picked" id="pay-cash">Efectivo</button><button class="choice" id="pay-transfer">Transferencia</button></div>
-      <p class="muted tiny" id="bill-help">La mesa queda disponible cuando confirmes el cobro. El recibo puede imprimirse antes o después.</p><div class="cash-btns"><button type="button" id="print-bill" class="outline">🧾 Imprimir cuenta / recibo</button><button id="charge" class="primary">✓ Cobrar y liberar mesa</button></div><button id="cancel-order" type="button" class="outline" style="width:100%;margin-top:12px;color:#a13023;border:1px solid #ecc6bb">Cancelar pedido sin cobrar</button>
+      <div id="cash-received-panel" hidden><label for="cash-received">Dinero recibido ($)</label><input id="cash-received" class="field" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"><div class="subtotal" aria-live="polite"><span id="cash-change-label">Cambio</span><strong id="cash-change">$0</strong></div></div><p class="muted tiny" id="bill-help">La mesa queda disponible cuando confirmes el cobro. El recibo puede imprimirse antes o después.</p><div class="cash-btns"><button type="button" id="print-bill" class="outline">🧾 Imprimir cuenta / recibo</button><button id="charge" class="primary">✓ Cobrar y liberar mesa</button></div><button id="cancel-order" type="button" class="outline" style="width:100%;margin-top:12px;color:#a13023;border:1px solid #ecc6bb">Cancelar pedido sin cobrar</button>
       <button id="print-cancel" type="button" class="outline" style="width:100%;margin-top:12px" hidden>🖨️ Imprimir aviso de cancelación a cocina</button>
       <p id="cash-status" class="status"></p></div>
   </div>
@@ -493,6 +493,11 @@
 </div></div>
 <div id="toast" hidden role="status"></div>
 <div id="print-area" class="print-only"></div>
+<div id="receipt-choice" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="receipt-choice-title">
+ <div class="sheet"><div class="sheet-title"><h2 id="receipt-choice-title" style="color:#157b4c">✓ Cobro exitoso</h2></div>
+ <div id="receipt-choice-summary" class="card"></div><h3 style="text-align:center">¿Imprimir recibo?</h3>
+ <div class="btn-row"><button type="button" id="receipt-yes" class="primary">Sí, imprimir</button><button type="button" id="receipt-no" class="outline">No</button></div>
+ <p class="muted tiny">El cobro ya está registrado. La impresión es opcional.</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 
@@ -568,6 +573,7 @@ function clientReady(){
   return true;
 }
 function clearPrivateScreen(){
+  $('receipt-choice').hidden=true;$('receipt-choice-summary').replaceChildren();
   stopLiveOrders();
   webClear();
   clubOps.reset();
@@ -1074,7 +1080,7 @@ async function confirmKitchen(){
   finally{$('confirm-kitchen').disabled=false}
 }
 function backHome(){if(saving)return;if(draft.length&&!confirm('Hay productos sin guardar. ¿Descartarlos y volver?'))return;current=null;draft=[];saved=[];$('cart-modal').hidden=true;$('config-modal').hidden=true;show('home');refreshHome();window.scrollTo(0,0)}
-async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('cancel-order').disabled=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment=order.web_payment==='transferencia'?'transferencia':'efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
+async function openBill(order){if(!['caja','administrador'].includes(role))return;$('cash-edit-order').hidden=true;$('cancel-order').disabled=true;$('charge').disabled=true;$('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();$('print-bill').disabled=true;$('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';$('payment-options').hidden=!canCharge();const token=++requestToken;bill={order,items:[],totals:null};$('cash-received').value='';$('cash-received-panel').hidden=true;$('cash-title').textContent=orderLabel(order);$('cash-details').replaceChildren();status('cash-status','');payment=order.web_payment==='transferencia'?'transferencia':'efectivo';renderPayment();show('cash-detail');clubOps.beginBill(order);status('cash-status','Cargando cuenta…');window.scrollTo(0,0);
   try{const [items,totals]=await Promise.all([
     db.from('majjos_order_items').select('id,nombre_producto,cantidad,precio_unitario,adiciones,observaciones,estado_comanda,anulado_en').eq('order_id',order.id).is('anulado_en',null),
     db.rpc('majjos_total_pedido',{p_pedido:order.id})
@@ -1100,20 +1106,33 @@ function renderBill(){let a=$('cash-details');a.replaceChildren();const o=bill.o
   $('payment-title').textContent=canCharge()?'Forma de pago':'Control del pedido';
   $('payment-options').hidden=!canCharge();
   $('charge').hidden=!canCharge();$('print-bill').hidden=!canCharge();
-  $('bill-help').textContent=!canCharge()&&!canceled&&!paid?'Solo Caja puede registrar cobros. Puedes cancelar el pedido si corresponde.':canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':o.web_verified_amount!=null?'Transferencia recibida y verificada. Después de confirmar cocina, registra el cobro una sola vez; no pidas otro pago.':'Imprime la cuenta y confirma el cobro cuando recibas el pago.';
+  $('bill-help').textContent=!canCharge()&&!canceled&&!paid?'Solo Caja puede registrar cobros. Puedes cancelar el pedido si corresponde.':canceled?'Pedido CANCELADO, sin cobro. Si cocina recibió productos, imprímele el aviso.':paid?'✓ Cobrado · Recibo interno #'+(o.numero_recibo||'anterior')+' · Puedes reimprimirlo.':o.web_verified_amount!=null?'Transferencia recibida y verificada. Después de confirmar cocina, registra el cobro una sola vez; no pidas otro pago.':'Confirma el cobro cuando recibas el pago. Imprime el recibo solo si el cliente lo solicita.';
   $('charge').textContent=paid?'✓ Ya cobrado':o.web_verified_amount!=null?'✓ Registrar pago ya verificado':o.tipo==='mesa'?'✓ Cobrar y liberar mesa':'✓ Cobrar pedido';
   $('cash-edit-order').textContent=o.web_verified_amount!=null?'Ver pedido / enviar a cocina':'✏️ Editar pedido / enviar a cocina';
   $('charge').disabled=!canCharge()||paid||canceled||!total||!bill.items.length||charging||clubOps.isLinkBusy();
   clubOps.showBill();
+  renderCashReceived();
   $('print-bill').disabled=!canCharge()||canceled||!total||!bill.items.length;
 }
-function renderPayment(){const locked=bill?.order?.web_verified_amount!=null;if(locked)payment='transferencia';$('pay-cash').disabled=locked;$('pay-transfer').disabled=locked;$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia')}
+function cashReceivedValid(){const raw=$('cash-received').value;const n=Number(raw);return raw!==''&&Number.isSafeInteger(n)&&n>=num(bill?.totals?.total);}
+function renderCashReceived(){
+ const active=canCharge()&&payment==='efectivo'&&bill?.order?.estado==='abierto'&&!!bill?.totals;
+ const panel=$('cash-received-panel'), input=$('cash-received');
+ const paid=canCharge()&&bill?.order?.estado==='cobrado'&&bill.cashReceived!=null;
+ panel.hidden=!active&&!paid;input.disabled=!active||charging||clubOps.isLinkBusy();
+ if(active&&!bill.cashInitialized){input.value=String(num(bill.totals.total));bill.cashInitialized=true;}
+ if(active||paid){const valid=cashReceivedValid(), delta=Number(input.value)-num(bill.totals.total);$('cash-change-label').textContent=valid?'Cambio':'Dinero faltante';$('cash-change').textContent=input.value===''?'—':money(Math.abs(delta));$('cash-change').style.color=valid?'#157b4c':'#b32d20';}
+ $('charge').disabled=!canCharge()||charging||clubOps.isLinkBusy()||!bill?.totals||!bill?.items?.length||bill?.order?.estado!=='abierto'||(payment==='efectivo'&&!cashReceivedValid());
+}
+function renderPayment(){const locked=bill?.order?.web_verified_amount!=null;if(locked)payment='transferencia';$('pay-cash').disabled=locked;$('pay-transfer').disabled=locked;$('pay-cash').classList.toggle('picked',payment==='efectivo');$('pay-transfer').classList.toggle('picked',payment==='transferencia');renderCashReceived()}
 async function chargeOrder(){
   if(!canCharge()||charging||clubOps.isLinkBusy()||!bill?.totals||!bill.items.length||bill.order.estado!=='abierto')return;
   const expected=num(bill.totals.total);
   if(bill.order.web_verified_amount!=null&&(payment!=='transferencia'||num(bill.order.web_verified_amount)!==expected)){status('cash-status','El importe debe coincidir con la transferencia verificada. Consulta al administrador.',true);return;}
-  if(!confirm(bill.order.web_verified_amount!=null?'¿Registrar en Caja la transferencia ya verificada por '+money(expected)+'? No solicites un segundo pago.':'¿Confirmar cobro de '+money(expected)+' por '+payment+'?'+(bill.order.tipo==='mesa'?' Se liberará la mesa.':'')))return;
-  charging=true;$('charge').disabled=true;status('cash-status','Comprobando importe y registrando el cobro…');
+  if(payment==='efectivo'&&!cashReceivedValid()){renderCashReceived();return;}
+  const received=payment==='efectivo'?Number($('cash-received').value):null;
+  if(payment!=='efectivo'&&!confirm(bill.order.web_verified_amount!=null?'¿Registrar en Caja la transferencia ya verificada por '+money(expected)+'? No solicites un segundo pago.':'¿Confirmar cobro de '+money(expected)+' por '+payment+'?'+(bill.order.tipo==='mesa'?' Se liberará la mesa.':'')))return;
+  charging=true;renderCashReceived();$('pay-cash').disabled=true;$('pay-transfer').disabled=true;status('cash-status','Comprobando importe y registrando el cobro…');
   try{
     const saleBill=bill, saleUser=user?.id;
     const r=await db.rpc('majjos_cobrar_pedido',{
@@ -1121,14 +1140,28 @@ async function chargeOrder(){
     });
     if(r.error)throw r.error;
     if(bill!==saleBill||user?.id!==saleUser)return;
-    bill.order.estado='cobrado';bill.order.numero_recibo=r.data.numero_recibo;
+    bill.cashReceived=received;bill.order.estado='cobrado';bill.order.numero_recibo=r.data.numero_recibo;
     bill.order.forma_pago=r.data.forma_pago;bill.order.cerrado_en=new Date().toISOString();
     bill.totals={subtotal:r.data.subtotal,domicilio:bill.order.costo_domicilio,total:r.data.total};
     renderBill();status('cash-status','Cobro guardado correctamente. '+(bill.order.tipo==='mesa'?'La mesa quedó libre. ':'')+'Puedes imprimir el recibo #'+r.data.numero_recibo);
     toast('Cobro registrado · #'+r.data.numero_recibo);
     void clubOps.afterCharge(bill.order);
+    showReceiptChoice();
   }catch(e){status('cash-status','No se pudo cobrar: '+formatError(e),true);$('charge').disabled=false}
-  finally{charging=false;if(bill&&['caja','administrador'].includes(role))clubOps.showBill()}
+  finally{charging=false;if(bill&&['caja','administrador'].includes(role)){clubOps.showBill();renderPayment()}}
+}
+function showReceiptChoice(){
+  if(!canCharge()||bill?.order?.estado!=='cobrado')return;
+  const a=$('receipt-choice-summary');a.replaceChildren();
+  addTotal(a,'Total cobrado',bill.totals.total);
+  if(bill.cashReceived!=null){addTotal(a,'Dinero recibido',bill.cashReceived);addTotal(a,'Cambio',bill.cashReceived-num(bill.totals.total));}
+  $('receipt-choice').hidden=false;
+  $('receipt-no').focus();
+}
+function finishReceiptChoice(print){
+  if($('receipt-choice').hidden||charging||!canCharge()||bill?.order?.estado!=='cobrado')return;
+  $('receipt-choice').hidden=true;
+  try{if(print)printBill();}finally{show('home');refreshHome();window.scrollTo(0,0);}
 }
 async function cancelOrder(){
   if(role!=='administrador'||charging||clubOps.isLinkBusy()||!bill||bill.order.estado!=='abierto')return;
@@ -1177,6 +1210,7 @@ function printBill(){
   addTotal(a,'Subtotal',bill.totals.subtotal);
   if(num(bill.totals.domicilio))addTotal(a,'Domicilio',bill.totals.domicilio);
   addTotal(a,'TOTAL',bill.totals.total);
+  if(paid&&bill.cashReceived!=null){addTotal(a,'Dinero recibido',bill.cashReceived);addTotal(a,'Cambio',bill.cashReceived-num(bill.totals.total));}
   const loyalty=clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
   a.append(make('div','pr-line thermal-muted','COMPROBANTE INTERNO · NO ES FACTURA ELECTRÓNICA NI POS ELECTRÓNICO DIAN'));
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
@@ -1463,7 +1497,9 @@ $('open-inventory').addEventListener('click',()=>{if(role==='administrador')loca
   $('print-monthly').addEventListener('click',printMonthly);
   $('close-day').addEventListener('click',closeCash);
   $('back-cash').addEventListener('click',()=>{if(charging||clubOps.isLinkBusy())return;show('home');refreshHome()});
+  $('cash-received').addEventListener('input',renderCashReceived);
   $('pay-cash').addEventListener('click',()=>{payment='efectivo';renderPayment()});$('pay-transfer').addEventListener('click',()=>{payment='transferencia';renderPayment()});
+  $('receipt-yes').addEventListener('click',()=>finishReceiptChoice(true));$('receipt-no').addEventListener('click',()=>finishReceiptChoice(false));
   $('print-bill').addEventListener('click',printBill);$('charge').addEventListener('click',chargeOrder);
   $('cancel-order').addEventListener('click',cancelOrder);$('print-cancel').addEventListener('click',printCancelTicket);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!authBusy)validateSession(++authEpoch,null,true)});
@@ -1549,7 +1585,7 @@ const clubOps=(()=>{
  }
  function lockLink(on){
   linkBusy=on;showBill();
-  $('charge').disabled=!canCharge()||on||charging||!bill?.totals||!bill?.items?.length||bill?.order?.estado!=='abierto';
+  renderCashReceived();
   $('back-cash').disabled=on; $('cancel-order').disabled=on; $('cash-edit-order').disabled=on;
  }
  async function bind(unlink=false){
