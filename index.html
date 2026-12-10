@@ -362,6 +362,11 @@ body{background:var(--paper)}
 @media(prefers-reduced-motion:reduce){#workspace button{transition:none!important}}
 }
 
+@media screen {
+#workspace #home #day-panel{margin:22px 0 0;padding:16px;border-top:1px solid var(--line)}
+#workspace #home #day-open{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#252525;color:#fff;box-shadow:none;margin-top:12px;min-height:48px}
+#workspace #home #day-refresh{margin-top:10px;width:100%}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -386,7 +391,6 @@ body{background:var(--paper)}
   <div id="home" class="page"><nav class="premium-nav" aria-label="Accesos del sistema"><details open><summary>Menú</summary><div class="premium-nav-links"><a href="#home">⌂ &nbsp; Inicio</a><a class="nav-caja" href="#cash-orders">▤ &nbsp; Pedidos</a><a class="nav-caja" href="#web-orders-panel">▣ &nbsp; Pedidos web</a><a class="nav-mesero" href="#table-list">▦ &nbsp; Mesas</a><a class="nav-admin" href="#admin-tools">▥ &nbsp; Gestión</a><a class="nav-admin" href="#cash-orders">▤ &nbsp; Pedidos abiertos</a></div></details></nav>
     <p class="note" id="home-technical-note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
-    <section class="card" id="day-panel" hidden><h2 style="margin:0 0 8px">Jornada de caja</h2><p id="day-state" class="muted" role="status"></p><button id="day-open" class="primary" type="button" hidden>Cerrar caja</button> <button id="day-refresh" class="outline" type="button">Actualizar</button></section>
     <div id="mesero-home" hidden>
       <section class="waiter-salon">
         <div class="waiter-section-heading"><h2>Salón</h2><span class="waiter-context">Selecciona una mesa</span></div>
@@ -460,6 +464,7 @@ body{background:var(--paper)}
     <div id="live-sync" class="live-sync" hidden><span class="live-dot" aria-hidden="true"></span><span id="live-sync-label">Actualización automática</span></div>
     <div class="home-actions"><p id="home-status" class="status" role="status"></p><button id="refresh" class="outline"><span class="refresh-legacy">⟳ </span><span class="refresh-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-1.5 6M20 4v7h-7"/></svg></span>Actualizar</button></div>
     <details id="cashier-info" hidden><summary>Información del sistema</summary><p>Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p></details>
+    <section class="card" id="day-panel" hidden><h2 style="margin:0 0 8px">Jornada de caja</h2><p id="day-state" class="muted" role="status"></p><button id="day-open" class="primary" type="button" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Cerrar caja</button> <button id="day-refresh" class="outline" type="button">Actualizar</button></section>
   </div>
   <div id="order-page" class="page with-cart" hidden>
     <button type="button" class="outline" id="back-home">← Volver a mesas</button>
