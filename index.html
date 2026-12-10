@@ -380,11 +380,13 @@ body{background:var(--paper)}
   <button id="login-button" class="primary" type="submit">INGRESAR</button></form><p id="login-status" class="status" role="status"></p></div></main>
 </div>
 <div id="workspace" hidden>
+<div id="day-modal" class="modal" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="day-heading"><div class="sheet-title"><h2 id="day-heading">Cerrar caja</h2><button id="day-cancel" class="outline" type="button">Salir</button></div><p id="day-date" class="muted"></p><p class="note">Cuenta únicamente el efectivo de ventas que entregas. No incluyas la base fija. Registra los gastos pagados con dinero de ventas y conserva los soportes físicos.</p><form id="day-form"><label for="day-count">Efectivo contado ($)</label><input id="day-count" class="field" type="number" min="0" max="100000000" step="1" required inputmode="numeric"><h3>Gastos del día (opcional)</h3><div id="day-expenses"></div><button id="day-add" class="outline" type="button">+ Agregar gasto</button><p id="day-error" class="status" role="status"></p><button id="day-submit" class="primary" type="submit" style="width:100%">Confirmar cierre definitivo</button></form></section></div>
   <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><small id="active-user" style="display:block;color:#fffaf0;overflow-wrap:anywhere"></small><button id="logout" type="button">Cerrar sesión</button></div></header>
   <div id="web-alert" class="web-banner" role="status" aria-live="polite" hidden>📲 <span id="web-alert-text"></span><small> · Revisa la bandeja de Caja</small></div>
   <div id="home" class="page"><nav class="premium-nav" aria-label="Accesos del sistema"><details open><summary>Menú</summary><div class="premium-nav-links"><a href="#home">⌂ &nbsp; Inicio</a><a class="nav-caja" href="#cash-orders">▤ &nbsp; Pedidos</a><a class="nav-caja" href="#web-orders-panel">▣ &nbsp; Pedidos web</a><a class="nav-mesero" href="#table-list">▦ &nbsp; Mesas</a><a class="nav-admin" href="#admin-tools">▥ &nbsp; Gestión</a><a class="nav-admin" href="#cash-orders">▤ &nbsp; Pedidos abiertos</a></div></details></nav>
     <p class="note" id="home-technical-note">Sistema interno de MAJJOS. Imprime comandas y recibos en papel térmico de 80 mm desde el navegador. Confirma la recepción en cocina manualmente. Los comprobantes no son facturas electrónicas DIAN.</p>
     <div class="title-row"><div><div class="eyebrow">SISTEMA INTERNO</div><h1 id="home-title">Mesas y pedidos</h1></div><div class="pill" id="home-pill">7 mesas</div></div>
+    <section class="card" id="day-panel" hidden><h2 style="margin:0 0 8px">Jornada de caja</h2><p id="day-state" class="muted" role="status"></p><button id="day-open" class="primary" type="button" hidden>Cerrar caja</button> <button id="day-refresh" class="outline" type="button">Actualizar</button></section>
     <div id="mesero-home" hidden>
       <section class="waiter-salon">
         <div class="waiter-section-heading"><h2>Salón</h2><span class="waiter-context">Selecciona una mesa</span></div>
@@ -702,6 +704,7 @@ function clientReady(){
   return true;
 }
 function clearPrivateScreen(){
+  dayReset();
   $('receipt-choice').hidden=true;$('receipt-choice-summary').replaceChildren();
   stopLiveOrders();
   webClear();
@@ -841,6 +844,7 @@ async function startLiveOrders(){
 }
 async function refreshHome(options={}){
   const automatic=options?.automatic===true;
+  if(!automatic)void dayRefresh();
   if(!automatic)void webRefresh(true);
   if(!homeOnScreen()||(automatic&&!autoHomeAllowed()))return;
   if(homeFlight){
@@ -1367,7 +1371,7 @@ async function refreshHistory(){
   try{
     const [r,c]=await Promise.all([
       db.rpc('majjos_historial_caja',{p_desde:date,p_hasta:date}),
-      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en').eq('fecha',date).maybeSingle()
+      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en,creado_por,verificado_en,verificado_por,gastos_detalle,total_gastos').eq('fecha',date).maybeSingle()
     ]);
     if(t!==requestToken)return;
     if(r.error)throw r.error;if(c.error)throw c.error;
@@ -1397,6 +1401,12 @@ function renderHistory(){
     v.append(make('strong','ok','Cierre registrado · '+closure.fecha));
     addTotal(v,'Efectivo contado',closure.efectivo_contado);
     addTotal(v,'Diferencia de efectivo',closure.diferencia);
+    addTotal(v,'Gastos',closure.total_gastos||0);
+    addTotal(v,'Efectivo esperado después de gastos',num(closure.total_efectivo)-num(closure.total_gastos));
+    for(const g of (Array.isArray(closure.gastos_detalle)?closure.gastos_detalle:[]))addTotal(v,String(g.concepto),g.valor);
+    v.append(make('p','muted tiny','Registrado: '+colombiaDateTime(closure.creado_en)+' · Usuario: '+(closure.creado_por||'No registrado')));
+    if(closure.verificado_en)v.append(make('p','ok','Verificado: '+colombiaDateTime(closure.verificado_en)+' · Usuario: '+(closure.verificado_por||'No registrado')));
+    else {const b=make('button','primary','Verificar cierre');b.type='button';b.onclick=async()=>{if(role!=='administrador'||!confirm('¿Confirmas que revisaste este cierre y sus soportes?'))return;const date=closure.fecha;b.disabled=true;try{const r=await db.rpc('majjos_verificar_cierre',{p_fecha:date});if(r.error)throw r.error;await refreshHistory()}catch(e){status('close-status',formatError(e),true);b.disabled=false}};v.append(b)}
     status('close-status','Este día ya tiene un cierre de caja registrado.');
   }else{status('close-status','Aún no se ha registrado cierre de este día.')}
 }
@@ -1620,11 +1630,12 @@ $('open-inventory').addEventListener('click',()=>{if(role==='administrador')loca
   $('history-refresh').addEventListener('click',refreshHistory);
   $('history-date').addEventListener('change',()=>{historyLoadedDate='';$('close-day').disabled=true;renderClosurePreview();status('close-status','Selecciona «Consultar ventas» para cargar la fecha elegida.');});
   $('cash-counted').addEventListener('input',renderClosurePreview);
+  $('cash-counted').hidden=true;$('cash-difference').hidden=true;document.querySelector('label[for="cash-counted"]').hidden=true;
   $('print-history').addEventListener('click',printHistory);
   $('monthly-date').addEventListener('change',()=>{monthlyRows=[];monthlyQueryMonth='';$('print-monthly').disabled=true;status('monthly-status','Pulsa Consultar mes para ver los resultados del mes seleccionado.');$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren()});
   $('monthly-refresh').addEventListener('click',refreshMonthly);
   $('print-monthly').addEventListener('click',printMonthly);
-  $('close-day').addEventListener('click',closeCash);
+  $('close-day').addEventListener('click',dayOpen);
   $('back-cash').addEventListener('click',()=>{if(charging||clubOps.isLinkBusy())return;show('home');refreshHome()});
   $('cash-received').addEventListener('input',renderCashReceived);
   $('pay-cash').addEventListener('click',()=>{payment='efectivo';renderPayment()});$('pay-transfer').addEventListener('click',()=>{payment='transferencia';renderPayment()});
@@ -2039,6 +2050,13 @@ function webWire(){
  $('web-discard').addEventListener('click',webDiscard);
 }
 
+let dayData=null,dayBusy=false,dayEpoch=0,dayFlight=false;
+function dayReset(){dayEpoch++;dayData=null;dayBusy=false;dayFlight=false;$('day-modal').hidden=true;$('day-panel').hidden=true;$('day-form').reset();$('day-expenses').replaceChildren();status('day-error','');$('day-submit').disabled=false;$('day-cancel').disabled=false}
+async function dayRefresh(){if(!user||!['caja','mesero','administrador'].includes(role)||dayFlight)return;const epoch=dayEpoch;dayFlight=true;$('day-panel').hidden=false;try{const r=await db.rpc('majjos_estado_jornada');if(epoch!==dayEpoch)return;if(r.error)throw r.error;dayData=r.data;const d=dayData;$('day-state').textContent=d.cierre_pendiente?'Cierre pendiente: '+d.cierre_pendiente:d.cerrada?'Jornada cerrada: '+d.fecha_actual:'Jornada abierta: '+d.fecha_actual;$('day-open').hidden=role==='mesero'||(!d.cierre_pendiente&&d.cerrada)}catch(e){if(epoch===dayEpoch){dayData=null;$('day-open').hidden=true;$('day-state').textContent='No se pudo consultar la jornada: '+formatError(e)}}finally{if(epoch===dayEpoch)dayFlight=false}}
+async function dayOpen(){if(!user||!['caja','administrador'].includes(role)||dayBusy)return;await dayRefresh();if(!dayData||!user||!['caja','administrador'].includes(role)||(!dayData.cierre_pendiente&&dayData.cerrada))return;$('day-form').reset();$('day-expenses').replaceChildren();status('day-error','');$('day-date').textContent='Fecha de cierre: '+(dayData.cierre_pendiente||dayData.fecha_actual);$('day-modal').dataset.date=dayData.cierre_pendiente||dayData.fecha_actual;$('day-modal').hidden=false}
+$('day-open').onclick=dayOpen;$('day-refresh').onclick=dayRefresh;$('day-cancel').onclick=()=>{if(!dayBusy)$('day-modal').hidden=true};
+$('day-add').onclick=()=>{if(dayBusy||$('day-expenses').children.length>=50)return;const row=make('div','card');const c=make('input','field');c.placeholder='Concepto';c.setAttribute('aria-label','Concepto del gasto');c.required=true;c.maxLength=250;const v=make('input','field');v.type='number';v.min=1;v.max=100000000;v.step=1;v.required=true;v.placeholder='Valor ($)';v.setAttribute('aria-label','Valor del gasto');const b=make('button','outline','Quitar gasto');b.type='button';b.onclick=()=>{if(!dayBusy)row.remove()};row.append(c,v,b);$('day-expenses').append(row)};
+$('day-form').onsubmit=async e=>{e.preventDefault();if(dayBusy||!user||!['caja','administrador'].includes(role))return;const date=$('day-modal').dataset.date,count=Number($('day-count').value),gastos=[...$('day-expenses').children].map(row=>{const [c,v]=row.querySelectorAll('input');return {concepto:c.value.trim(),valor:Number(v.value)}});if(!$('day-count').value||!Number.isInteger(count)||count<0||count>100000000||gastos.some(g=>!g.concepto||!Number.isInteger(g.valor)||g.valor<=0)||gastos.reduce((a,g)=>a+g.valor,0)>100000000){status('day-error','Revisa los valores y conceptos.',true);return}if(!confirm('¿Cerrar definitivamente la jornada '+date+'? No podrás modificar el cierre.'))return;const epoch=dayEpoch;dayBusy=true;$('day-submit').disabled=true;$('day-cancel').disabled=true;try{const r=await db.rpc('majjos_cerrar_caja_delegado',{p_fecha:date,p_efectivo_contado:count,p_gastos:gastos});if(epoch!==dayEpoch)return;if(r.error)throw r.error;if(r.data?.cerrado!==true)throw Error('No se confirmó el cierre. Actualiza la jornada antes de reintentar.');$('day-modal').hidden=true;$('day-form').reset();$('day-expenses').replaceChildren();toast('Cierre registrado');await dayRefresh();if(role==='administrador'&&!$('history-page').hidden)await refreshHistory();else await refreshHome()}catch(e){if(epoch===dayEpoch)status('day-error',formatError(e),true)}finally{if(epoch===dayEpoch){dayBusy=false;$('day-submit').disabled=false;$('day-cancel').disabled=false}}};
 wire();if(clientReady())validateSession().catch(e=>status('login-status','Error de conexión: '+formatError(e),true));
 
 </script>
