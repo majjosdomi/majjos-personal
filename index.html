@@ -366,6 +366,8 @@ body{background:var(--paper)}
 #workspace #home #day-open{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#252525;color:#fff;box-shadow:none;margin-top:12px;min-height:48px}
 #workspace #home #day-refresh{margin-top:10px;width:100%}
 }
+
+@media print{#print-area .kitchen-number{font-size:16px;font-weight:900;text-align:center;margin:2mm 0}#print-area .kitchen-destination{font-size:12px;font-weight:700;text-align:center;margin:2mm 0}#print-area .kitchen-product{font-size:14px;font-weight:900}#print-area .kitchen-observation{font-size:12px;font-weight:700}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -1180,28 +1182,52 @@ function printThermal(){
   a.append(make('div','',' '),make('div','',' '),make('div','',' '),make('div','','.'));
   window.print();
 }
+let printingKitchen=false;
 async function printKitchen(){
+  if(printingKitchen||saving||savingEdit)return;
   if(!current||!canTakeOrder(current.tipo))return;
   if(draft.length){toast('Primero guarda los productos nuevos antes de imprimir');return}
   if(!current?.id)return;
+  const order=current;
+  printingKitchen=true;$('print-kitchen').disabled=true;$('confirm-kitchen').disabled=true;
+  try{
+  await fetchSaved();
+  if(current!==order)return;
   const waiting=saved.filter(x=>x.estado_comanda==='pendiente');
-  if(!waiting.length&&!cambios.length)return;
+  const revisions=[...cambios];
+  if(!waiting.length&&!revisions.length){renderCart();return;}
+  const sent=await db.from('majjos_order_items').select('id',{count:'exact',head:true}).eq('order_id',order.id).not('enviado_cocina_en','is',null);
+  if(sent.error)throw sent.error;
+  const ids=waiting.map(x=>x.id), revisionIds=revisions.map(x=>x.id);
+  const result=await db.rpc('majjos_numerar_comanda',{p_pedido:order.id,p_items:ids,p_cambios:revisionIds});
+  if(result.error)throw result.error;
+  const ticket=result.data;
+  if(!Number.isInteger(ticket?.numero)||ticket.numero<1)throw Error('Numero de comanda no disponible');
+  if(current!==order)return;
+  await fetchSaved();
+  if(current!==order)return;
+  const pendingNow=saved.filter(x=>x.estado_comanda==='pendiente');
+  if(JSON.stringify(pendingNow)!==JSON.stringify(waiting)||JSON.stringify(cambios)!==JSON.stringify(revisions)){
+    renderCart();throw Error('El pedido cambio. Revisa los productos e imprime nuevamente.');
+  }
+  const destination=(order.tipo==='mesa'&&(sent.count>0||revisions.length)?'ADICION ':'')+orderLabel(order).toUpperCase();
   const a=$('print-area');a.replaceChildren();
-  a.append(make('h2','thermal-title','MAJJOS · COCINA'),make('div','thermal-dest',orderLabel(current)),make('div','','Hora: '+colombiaDateTime()));
+  a.append(make('h2','thermal-title','MAJJOS · COCINA'),make('div','kitchen-number','COMANDA No. '+String(ticket.numero).padStart(3,'0')),make('div','kitchen-destination',destination),make('div','','Hora: '+colombiaDateTime()));
   const customer=current.customer;
   if(customer?.web_reference){a.append(make('div','','Pedido web #'+customer.web_reference),make('div','','Pedido tomado: '+colombiaDateTime(customer.creado_en)),make('div','','Pago: '+(customer.web_payment==='transferencia'?'Transferencia verificada':'Efectivo')))}
   if(current.tipo!=='mesa'&&customer){a.append(make('div','','Cliente: '+str(customer.nombre_cliente)));if(customer.telefono_cliente)a.append(make('div','','Celular: '+str(customer.telefono_cliente)));if(current.tipo==='domicilio')a.append(make('div','','Dirección: '+str(customer.direccion_cliente)))}
   if(waiting.length){
-    a.append(make('h3','pr-line','PRODUCTOS NUEVOS'));
     for(const x of waiting){
-      a.append(make('div','pr-line',x.cantidad+' × '+x.nombre_producto));
-      if(x.adiciones?.length)a.append(make('div','',extraNames(x.adiciones)));
-      if(x.observaciones)a.append(make('div','','OBS.: '+x.observaciones));
+      const line=make('div','pr-line');
+      line.append(make('div','kitchen-product',x.cantidad+' x '+x.nombre_producto));
+      if(x.adiciones?.length)line.append(make('div','',extraNames(x.adiciones)));
+      if(x.observaciones)line.append(make('div','kitchen-observation','OBS.: '+x.observaciones));
+      a.append(line);
     }
   }
-  if(cambios.length){
+  if(revisions.length){
     a.append(make('h3','pr-line','CAMBIOS · AVISAR AL COCINERO'));
-    for(const c of cambios){
+    for(const c of revisions){
       const cancel=num(c.despues?.cantidad)<num(c.antes?.cantidad)||c.despues?.anulado;
       a.append(make('div','pr-line',cancel?'⚠ RETIRAR/CANCELAR 1 UNIDAD':'⚠ CORRECCIÓN DE PRODUCTO'));
       a.append(make('div','','ANTES: '+str(c.antes?.nombre)));
@@ -1211,9 +1237,12 @@ async function printKitchen(){
       a.append(make('div','','Antes: '+extraNames(c.antes?.adiciones||[])));
     }
   }
-  a.append(make('div','pr-line','Revisar antes de preparar.'));
+  a.append(make('div','pr-line','TOTAL UNIDADES NUEVAS: '+waiting.reduce((n,x)=>n+Number(x.cantidad),0)));
+  a.append(make('div','','Revisar antes de preparar.'));
   printThermal();
   status('kitchen-status','Confirma «Cocina avisada» únicamente si la comanda salió impresa o el cocinero recibió el aviso.');
+  }catch(e){status('kitchen-status','No se pudo imprimir: '+formatError(e),true);toast('No se pudo imprimir la comanda');}
+  finally{printingKitchen=false;$('print-kitchen').disabled=false;$('confirm-kitchen').disabled=false;}
 }
 async function confirmKitchen(){
   if(!current?.id||!canTakeOrder(current.tipo))return;
