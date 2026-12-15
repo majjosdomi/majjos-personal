@@ -21,14 +21,13 @@
 .closure-preview .subtotal{font-size:14px}
 .closure-preview .subtotal:last-of-type{font-size:16px;border-top:2px solid #d8c4a9}
 .closure-preview .preview-note{font-size:12px;color:#766a5d;line-height:1.45;margin:12px 0 0}
-@media print{@page{margin:2mm}html,body{width:80mm!important;min-width:0!important;margin:0!important;padding:0!important}#print-area{width:72mm!important;max-width:72mm!important;font-size:12px!important;line-height:1.35;overflow-wrap:anywhere}#print-area .thermal-title{font-size:18px;font-weight:900;text-align:center;line-height:1.2}#print-area .thermal-dest{font-size:19px;font-weight:900;border-top:2px solid #000;border-bottom:2px solid #000;text-align:center;padding:5px 0;margin:7px 0}#print-area .pr-line{break-inside:avoid}#print-area .subtotal{display:flex;justify-content:space-between;gap:6px}#print-area .subtotal strong{text-align:right}#print-area .thermal-muted{font-size:10px;text-align:center}#print-area .thermal-note{font-size:11px;line-height:1.3}}
+@media print{@page{margin:0}html,body{width:58mm!important;min-width:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}body> :not(#print-area){display:none!important}#print-area{display:block!important;width:48mm!important;max-width:48mm!important;margin:0 auto!important;padding:2mm 0 0!important;font-family:monospace!important;font-size:12px!important;line-height:1.55;overflow-wrap:anywhere;color:#000!important}#print-area *{color:#000!important}#print-area .thermal-title{font-size:16px;font-weight:900;text-align:center;margin:0 0 2mm}#print-area .thermal-dest{font-size:15px;font-weight:900;text-align:center;margin:2mm 0}#print-area .pr-line{break-inside:avoid;margin:2mm 0 1mm;padding:0;border:0}#print-area .subtotal{display:flex;justify-content:space-between;gap:4px;padding:2mm 0}#print-area .thermal-muted,#print-area .thermal-note{font-size:11px}#print-area .thermal-muted{text-align:center}.no-print{display:none!important}}
 @media(min-width:560px){.tables{grid-template-columns:repeat(4,minmax(0,1fr))}.fields{grid-template-columns:1fr 1fr}.table{min-height:145px}}/* Resumen visible antes del cierre diario. */
 .closure-preview{border:1px solid #e6d7c4;background:#fffaf2;border-radius:13px;padding:14px;margin:16px 0 12px}
 .closure-preview .preview-heading{font-size:15px;font-weight:850;margin-bottom:7px}
 .closure-preview .subtotal{font-size:14px}
 .closure-preview .subtotal:last-of-type{font-size:16px;border-top:2px solid #d8c4a9}
 .closure-preview .preview-note{font-size:12px;color:#766a5d;line-height:1.45;margin:12px 0 0}
-@media print{@page{margin:3mm}body{background:#fff!important;color:#000!important}body> :not(#print-area){display:none!important}#print-area{display:block!important;font-family:monospace!important;max-width:76mm;margin:auto;color:#000!important;font-size:11px}#print-area *{color:#000!important}#print-area .pr-line{border-top:1px dashed #444;padding-top:7px;margin-top:7px}.no-print{display:none!important}}
 
 /* MAJJOS Mesero: ficha original y selección rápida */
 .product-open{display:flex;align-items:center;width:100%;gap:12px;border:0;background:transparent;text-align:left;color:inherit;padding:4px 0;min-height:70px}
@@ -1165,6 +1164,22 @@ async function saveOrder(){
   }catch(e){status('save-status','No se pudo guardar: '+formatError(e),true);toast('No se guardó el pedido: revisa el mensaje')}
   finally{saving=false;updateCartBadge()}
 }
+// Formato de salida para impresora termica de 58 mm (solo impresion).
+function printThermal(){
+  const a=$('print-area');
+  const walker=document.createTreeWalker(a,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const n=walker.currentNode;
+    n.nodeValue=n.nodeValue.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/×/g,'x').replace(/[·•–—]/g,'-').replace(/⚠/g,'AVISO:').replace(/[¡¿]/g,'').replace(/[^\x20-\x7E\n\r\t]/g,' ');
+  }
+  // Separadores con texto real: el controlador Generic / Text Only puede ignorar CSS.
+  for(const el of Array.from(a.querySelectorAll('.pr-line'))){
+    if(el.previousElementSibling){const gap=make('div','','------------------------');a.insertBefore(gap,el);}
+  }
+  // Marcas discretas para garantizar avance de papel incluso si se omiten lineas vacias.
+  a.append(make('div','',' '),make('div','',' '),make('div','',' '),make('div','','.'));
+  window.print();
+}
 async function printKitchen(){
   if(!current||!canTakeOrder(current.tipo))return;
   if(draft.length){toast('Primero guarda los productos nuevos antes de imprimir');return}
@@ -1196,8 +1211,8 @@ async function printKitchen(){
       a.append(make('div','','Antes: '+extraNames(c.antes?.adiciones||[])));
     }
   }
-  a.append(make('div','pr-line','Revisar cambios antes de preparar.'));
-  window.print();
+  a.append(make('div','pr-line','Revisar antes de preparar.'));
+  printThermal();
   status('kitchen-status','Confirma «Cocina avisada» únicamente si la comanda salió impresa o el cocinero recibió el aviso.');
 }
 async function confirmKitchen(){
@@ -1318,7 +1333,7 @@ function printCancelTicket(){
   a.append(make('div','','IMPORTANTE · DETENER PREPARACIÓN'),make('div','','Pedido: '+orderLabel(bill.order)),make('div','','Fecha: '+colombiaDateTime()));
   for(const x of bill.items){const r=make('div','pr-line',x.cantidad+' × '+x.nombre_producto);a.append(r);if(x.adiciones?.length)a.append(make('div','',extraNames(x.adiciones)));}
   a.append(make('div','pr-line','Pedido cancelado por Caja. NO ENTREGAR.'));
-  window.print();
+  printThermal();
 }
 function printHeader(a,title){
   a.replaceChildren();a.append(make('div','thermal-title','MAJJOS'),make('div','thermal-muted','EL ANTOJO TIENE NOMBRE'),make('div','thermal-dest',title));
@@ -1352,7 +1367,7 @@ function printBill(){
   const loyalty=clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
   a.append(make('div','pr-line thermal-muted','COMPROBANTE INTERNO · NO ES FACTURA ELECTRÓNICA NI POS ELECTRÓNICO DIAN'));
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
-  window.print();
+  printThermal();
 }
 async function openHistory(){
   if(role!=='administrador')return;
@@ -1495,7 +1510,7 @@ function printHistory(){
   addTotal(a,'Ventas: '+x.n,x.tot);addTotal(a,'Efectivo',x.ef);addTotal(a,'Transferencias',x.tr);
   if(closure){addTotal(a,'Efectivo contado',closure.efectivo_contado);addTotal(a,'Diferencia',closure.diferencia)}
   a.append(make('div','pr-line thermal-muted','Reporte interno · MAJJOS'));
-  window.print();
+  printThermal();
 }
 // Resumen mensual: calculado en Supabase por fecha de Colombia, solo para Administrador.
 async function refreshMonthly(){
@@ -1574,7 +1589,7 @@ function printMonthly(){
     a.append(line);
   }
   a.append(make('div','thermal-muted','Resumen interno · No es factura electrónica DIAN'));
-  window.print();
+  printThermal();
 }
 async function signOut(){
   if(authBusy)return;
@@ -1819,7 +1834,7 @@ const clubOps=(()=>{
   const a=$('print-area');printHeader(a,done?'CANJE ENTREGADO':'PREPARAR PREMIO CLUB');
   a.append(make('div','','Fecha: '+colombiaDateTime()),make('div','pr-line','1 × '+str(v.premio)),make('div','pr-line',done?pts(v.puntos_descontados)+' descontados':'PREMIO · NO COBRAR NI REGISTRAR COMO PRODUCTO VENDIDO'));
   if(redeemOrder)a.append(make('div','','Pedido: '+orderLabel(redeemOrder)+' · #'+str(redeemOrder.numero_recibo||'')));
-  a.append(make('div','thermal-muted',done?'COMPROBANTE INTERNO DE CANJE':'Comanda de premio · confirma la entrega en Caja'));window.print();
+  a.append(make('div','thermal-muted',done?'COMPROBANTE INTERNO DE CANJE':'Comanda de premio · confirma la entrega en Caja'));printThermal();
  }
  function leaveRedeem(){if(redeemBusy)return;redeemSeq++;validated=null;delivered=null;$('club-redeem-member').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();if(redeemOrder&&bill?.order.id===redeemOrder.id)show('cash-detail');else{show('home');refreshHome()}redeemOrder=null}
  const posInt=(id,min=1,max=2147483647)=>{const n=Number($(id).value);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('Revisa los valores numéricos: deben ser enteros válidos.');return n};
