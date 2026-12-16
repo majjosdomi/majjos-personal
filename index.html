@@ -369,6 +369,35 @@ body{background:var(--paper)}
 
 @media print{#print-area .kitchen-number{font-size:16px;font-weight:900;text-align:center;margin:2mm 0}#print-area .kitchen-destination{font-size:12px;font-weight:700;text-align:center;margin:2mm 0}#print-area .kitchen-product{font-size:14px;font-weight:900}#print-area .kitchen-observation{font-size:12px;font-weight:700}}
 #payment-options .choice{min-width:0;padding:10px 4px;font-size:clamp(11px,3vw,15px)}
+
+@media screen and (min-width:700px){
+#workspace.cashier-ui #home{padding-top:12px;padding-bottom:16px}
+#workspace.cashier-ui #home .title-row{margin-bottom:12px}
+#workspace.cashier-ui #home .cashier-shortcut{min-height:64px;padding:8px 12px;display:grid;grid-template-columns:42px 1fr;grid-template-rows:auto auto;column-gap:8px;align-content:center}
+#workspace.cashier-ui #home .cashier-shortcut-top{grid-row:1/3;margin:0}
+#workspace.cashier-ui #home .cashier-shortcut-top>svg{display:none}
+#workspace.cashier-ui #home .cashier-shortcut small{margin-top:2px}
+#workspace.cashier-ui #home .cashier-shortcuts{margin-bottom:6px;gap:8px}
+#workspace.cashier-ui #home #club-open-redeem{padding:7px 12px;margin-bottom:8px!important}
+#workspace.cashier-ui #home .cashier-pending-panel,#workspace.cashier-ui #home #web-orders-panel{min-height:0;padding:10px;margin:0}
+#workspace.cashier-ui #home .cashier-empty{padding:8px}
+#workspace.cashier-ui #home .cashier-pending-heading{margin-bottom:6px}
+#workspace.cashier-ui #home .home-actions{margin:5px 0}
+#workspace.cashier-ui #home .live-sync{margin-top:6px}
+#workspace.cashier-ui #home #cashier-info{margin-top:5px;padding:3px 0}
+#workspace.cashier-ui #home #drawer-config{margin:5px 0;padding:8px 12px}
+#workspace.cashier-ui #home #day-panel{margin:6px 0;padding:10px}
+#workspace.cashier-ui #home #day-panel .muted{margin:4px 0}
+#workspace.cashier-ui #home #day-open,#workspace.cashier-ui #home #day-refresh{display:inline-flex;width:auto;min-height:40px;margin:4px 6px 0 0;padding:8px 12px}
+#workspace.cashier-ui #home #web-status:empty{display:none}
+#workspace.cashier-ui #home #web-orders-panel p{margin:5px 0}
+}
+@media screen and (min-width:1050px){
+#workspace.cashier-ui #caja-home:not([hidden]){gap:8px 12px}
+#workspace.cashier-ui #caja-home>#club-open-redeem{grid-column:1;grid-row:2}
+#workspace.cashier-ui #caja-home>#receipts-open{grid-column:2;grid-row:2}
+#workspace.cashier-ui #home .premium-nav a{padding:8px 10px}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -387,6 +416,7 @@ body{background:var(--paper)}
   <button id="login-button" class="primary" type="submit">INGRESAR</button></form><p id="login-status" class="status" role="status"></p></div></main>
 </div>
 <div id="workspace" hidden>
+<div id="receipts-modal" class="modal" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="receipts-title"><div class="sheet-title"><h2 id="receipts-title">Recibos de hoy</h2><button id="receipts-close" class="outline" type="button">Salir</button></div><p class="muted">Busca por consecutivo. La copia no registra un cobro ni abre el cajón.</p><form id="receipts-form"><label for="receipts-number">Número de recibo</label><input id="receipts-number" class="field" type="number" min="1" max="9007199254740991" step="1" required><button class="primary club-full" id="receipts-search" type="submit">Buscar recibo</button></form><p id="receipts-status" class="status" role="status"></p><div id="receipts-result"></div></section></div>
 <div id="day-modal" class="modal" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="day-heading"><div class="sheet-title"><h2 id="day-heading">Cerrar caja</h2><button id="day-cancel" class="outline" type="button">Salir</button></div><p id="day-date" class="muted"></p><p class="note">Cuenta únicamente el efectivo de ventas que entregas. No incluyas la base fija. Registra los gastos pagados con dinero de ventas y conserva los soportes físicos.</p><form id="day-form"><label for="day-count">Efectivo contado ($)</label><input id="day-count" class="field" type="number" min="0" max="100000000" step="1" required inputmode="numeric"><h3>Gastos del día (opcional)</h3><div id="day-expenses"></div><button id="day-add" class="outline" type="button">+ Agregar gasto</button><p id="day-error" class="status" role="status"></p><button id="day-submit" class="primary" type="submit" style="width:100%">Confirmar cierre definitivo</button></form></section></div>
   <header class="head"><div class="brand">ma<b>jj</b>os</div><div class="head-right" id="role-title">PERSONAL<small>PEDIDOS · COCINA · CAJA · RECIBOS</small><small id="active-user" style="display:block;color:#fffaf0;overflow-wrap:anywhere"></small><button id="logout" type="button">Cerrar sesión</button></div></header>
   <div id="web-alert" class="web-banner" role="status" aria-live="polite" hidden>📲 <span id="web-alert-text"></span><small> · Revisa la bandeja de Caja</small></div>
@@ -453,6 +483,7 @@ body{background:var(--paper)}
         <span class="cashier-club-legacy">🎁 Canjear premio Club MAJJOS</span>
         <span class="cashier-club-content"><span class="cashier-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0c8 0 7-6 4-5-2 0-4 5-4 5Z"/></svg></span><span class="cashier-club-label"><strong>Club MAJJOS</strong><small>Canjear premio</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span>
       </button>
+      <button id="receipts-open" class="outline" type="button" hidden>Recibos de hoy · Imprimir copia</button>
       <section class="card" id="web-orders-panel" hidden>
         <div class="web-section-head"><div><div class="eyebrow">MENÚ DIGITAL · WHATSAPP</div><h2 style="margin:6px 0">Pedidos web <span class="cashier-pending-count" id="web-count">0</span></h2></div><button id="web-sound" class="outline" type="button">Activar sonido</button></div>
         <p class="muted" style="font-size:13px">Las solicitudes todavía no son pedidos de cocina ni ventas.</p>
@@ -669,6 +700,8 @@ async function drawerAfterSale(orderId,key,receipt){
 
 function renderHomePermissions(){
   drawerConfigRender();
+  $('receipts-open').hidden=!canCharge();
+  $('receipts-modal').hidden=true;
   $('mesero-home').hidden=role!=='mesero';$('caja-home').hidden=role==='mesero';
   $('cashier-order-shortcuts').hidden=role!=='caja';$('web-orders-panel').hidden=role!=='caja';
   $('workspace').classList.toggle('cashier-ui',role==='caja');
@@ -1390,10 +1423,12 @@ function printCancelTicket(){
 function printHeader(a,title){
   a.replaceChildren();a.append(make('div','thermal-title','MAJJOS'),make('div','thermal-muted','EL ANTOJO TIENE NOMBRE'),make('div','thermal-dest',title));
 }
-function printBill(){
-  if(!canCharge()||!bill?.totals)return;
+function printBill(copyBill=null){
+  const copy=!!copyBill?.order;const billData=copy?copyBill:bill;
+  if(!canCharge()||!billData?.totals)return;
+  const bill=billData;
   const o=bill.order,paid=o.estado==='cobrado',a=$('print-area');
-  printHeader(a,paid?'RECIBO INTERNO':'PRECUENTA');
+  printHeader(a,copy?'RECIBO INTERNO - COPIA':paid?'RECIBO INTERNO':'PRECUENTA');
   a.append(make('div','','Pedido: '+orderLabel(o)));
   // creado_en is the database timestamp of the first saved order, not the print or payment time.
   const original=o.creado_en&&Number.isFinite(Date.parse(o.creado_en))?colombiaDateTime(o.creado_en):'No disponible';
@@ -1417,7 +1452,7 @@ function printBill(){
   addTotal(a,'TOTAL',bill.totals.total);
   if(paid&&o.forma_pago==='mixto'){addTotal(a,'Efectivo',o.monto_efectivo);addTotal(a,'Transferencia',o.monto_transferencia);}
   if(paid&&bill.cashReceived!=null){addTotal(a,'Dinero recibido',bill.cashReceived);addTotal(a,'Cambio',bill.cashReceived-num(bill.totals.total));}
-  const loyalty=clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
+  const loyalty=copy?null:clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
   a.append(make('div','pr-line thermal-muted','COMPROBANTE INTERNO · NO ES FACTURA ELECTRÓNICA NI POS ELECTRÓNICO DIAN'));
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
   printThermal();
@@ -2132,6 +2167,11 @@ $('day-add').onclick=()=>{if(dayBusy||$('day-expenses').children.length>=50)retu
 $('day-form').onsubmit=async e=>{e.preventDefault();if(dayBusy||!user||!['caja','administrador'].includes(role))return;const date=$('day-modal').dataset.date,count=Number($('day-count').value),gastos=[...$('day-expenses').children].map(row=>{const [c,v]=row.querySelectorAll('input');return {concepto:c.value.trim(),valor:Number(v.value)}});if(!$('day-count').value||!Number.isInteger(count)||count<0||count>100000000||gastos.some(g=>!g.concepto||!Number.isInteger(g.valor)||g.valor<=0)||gastos.reduce((a,g)=>a+g.valor,0)>100000000){status('day-error','Revisa los valores y conceptos.',true);return}if(!confirm('¿Cerrar definitivamente la jornada '+date+'? No podrás modificar el cierre.'))return;const epoch=dayEpoch;dayBusy=true;$('day-submit').disabled=true;$('day-cancel').disabled=true;try{const r=await db.rpc('majjos_cerrar_caja_delegado',{p_fecha:date,p_efectivo_contado:count,p_gastos:gastos});if(epoch!==dayEpoch)return;if(r.error)throw r.error;if(r.data?.cerrado!==true)throw Error('No se confirmó el cierre. Actualiza la jornada antes de reintentar.');$('day-modal').hidden=true;$('day-form').reset();$('day-expenses').replaceChildren();toast('Cierre registrado');await dayRefresh();if(role==='administrador'&&!$('history-page').hidden)await refreshHistory();else await refreshHome()}catch(e){if(epoch===dayEpoch)status('day-error',formatError(e),true)}finally{if(epoch===dayEpoch){dayBusy=false;$('day-submit').disabled=false;$('day-cancel').disabled=false}}};
 wire();if(clientReady())validateSession().catch(e=>status('login-status','Error de conexión: '+formatError(e),true));
 
+
+let receiptLookupEpoch=0;
+$('receipts-open').onclick=()=>{if(!canCharge())return;receiptLookupEpoch++;$('receipts-modal').hidden=false;$('receipts-result').replaceChildren();$('receipts-number').value='';status('receipts-status','');$('receipts-search').disabled=false;$('receipts-number').focus()};
+$('receipts-close').onclick=()=>{receiptLookupEpoch++;$('receipts-modal').hidden=true;$('receipts-result').replaceChildren()};
+$('receipts-form').onsubmit=async e=>{e.preventDefault();if(!canCharge())return;const n=Number($('receipts-number').value);if(!Number.isSafeInteger(n)||n<1)return;const epoch=++receiptLookupEpoch, session=authEpoch;$('receipts-search').disabled=true;$('receipts-result').replaceChildren();status('receipts-status','Buscando…');try{const r=await db.rpc('majjos_recibo_copia_hoy',{p_numero:n});if(epoch!==receiptLookupEpoch||session!==authEpoch||!canCharge()||$('receipts-modal').hidden)return;if(r.error)throw r.error;const data=r.data;if(!data?.order){status('receipts-status','No se encontró un recibo de hoy con ese número.');return}const a=$('receipts-result');a.append(make('p','','Recibo #'+data.order.numero_recibo+' · '+orderLabel(data.order)+' · '+money(data.totals.total)),make('p','muted',colombiaDateTime(data.order.cerrado_en)));const b=make('button','primary club-full','Imprimir copia');b.type='button';b.onclick=()=>{if(canCharge()&&session===authEpoch&&epoch===receiptLookupEpoch&&!$('receipts-modal').hidden&&colombiaDay()===data.day)printBill(data)};a.append(b);status('receipts-status','');}catch(e){if(epoch===receiptLookupEpoch&&session===authEpoch)status('receipts-status',formatError(e),true)}finally{if(epoch===receiptLookupEpoch)$('receipts-search').disabled=false}};
 </script>
 </body>
 </html>
