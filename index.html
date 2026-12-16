@@ -1426,8 +1426,8 @@ function printHeader(a,title){
 function printBill(copyBill=null){
   const copy=!!copyBill?.order;const billData=copy?copyBill:bill;
   if(!canCharge()||!billData?.totals)return;
-  const bill=billData;
-  const o=bill.order,paid=o.estado==='cobrado',a=$('print-area');
+  const receipt=billData;
+  const o=receipt.order,paid=o.estado==='cobrado',a=$('print-area');
   printHeader(a,copy?'RECIBO INTERNO - COPIA':paid?'RECIBO INTERNO':'PRECUENTA');
   a.append(make('div','','Pedido: '+orderLabel(o)));
   // creado_en is the database timestamp of the first saved order, not the print or payment time.
@@ -1441,17 +1441,17 @@ function printBill(copyBill=null){
   if(o.nombre_cliente)a.append(make('div','','Cliente: '+o.nombre_cliente));
   if(o.telefono_cliente)a.append(make('div','','Teléfono: '+str(o.telefono_cliente)));
   if(o.tipo==='domicilio')a.append(make('div','','Dirección: '+str(o.direccion_cliente)));
-  for(const x of bill.items){
+  for(const x of receipt.items){
     const r=make('div','pr-line');r.append(make('strong','',x.cantidad+' × '+x.nombre_producto));
     if(x.adiciones?.length)r.append(make('div','',extraNames(x.adiciones)));
     if(x.observaciones)r.append(make('div','','Obs.: '+x.observaciones));
     r.append(make('div','right',money(num(x.cantidad)*num(x.precio_unitario))));a.append(r)
   }
-  addTotal(a,'Subtotal',bill.totals.subtotal);
-  if(num(bill.totals.domicilio))addTotal(a,'Domicilio',bill.totals.domicilio);
-  addTotal(a,'TOTAL',bill.totals.total);
+  addTotal(a,'Subtotal',receipt.totals.subtotal);
+  if(num(receipt.totals.domicilio))addTotal(a,'Domicilio',receipt.totals.domicilio);
+  addTotal(a,'TOTAL',receipt.totals.total);
   if(paid&&o.forma_pago==='mixto'){addTotal(a,'Efectivo',o.monto_efectivo);addTotal(a,'Transferencia',o.monto_transferencia);}
-  if(paid&&bill.cashReceived!=null){addTotal(a,'Dinero recibido',bill.cashReceived);addTotal(a,'Cambio',bill.cashReceived-num(bill.totals.total));}
+  if(paid&&receipt.cashReceived!=null){addTotal(a,'Dinero recibido',receipt.cashReceived);addTotal(a,'Cambio',receipt.cashReceived-num(receipt.totals.total));}
   const loyalty=copy?null:clubOps.receiptText();if(paid&&loyalty)a.append(make('div','pr-line',loyalty));
   a.append(make('div','pr-line thermal-muted','COMPROBANTE INTERNO · NO ES FACTURA ELECTRÓNICA NI POS ELECTRÓNICO DIAN'));
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
