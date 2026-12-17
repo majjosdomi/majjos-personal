@@ -1479,7 +1479,7 @@ async function refreshHistory(){
   try{
     const [r,c]=await Promise.all([
       db.rpc('majjos_historial_caja_v2',{p_desde:date,p_hasta:date}),
-      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en,creado_por,verificado_en,verificado_por,gastos_detalle,total_gastos').eq('fecha',date).maybeSingle()
+      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en,creado_por,verificado_en,verificado_por,gastos_detalle,total_gastos,ventas_productos,total_domicilios,pagos_domiciliarios,efectivo_esperado').eq('fecha',date).maybeSingle()
     ]);
     if(t!==requestToken)return;
     if(r.error)throw r.error;if(c.error)throw c.error;
@@ -1491,11 +1491,14 @@ async function refreshHistory(){
 function historyStats(){
   return {n:historyRows.length,ef:historyRows.reduce((s,x)=>s+num(x.monto_efectivo??(x.forma_pago==='efectivo'?x.total:0)),0),
           tr:historyRows.reduce((s,x)=>s+num(x.monto_transferencia??(x.forma_pago==='transferencia'?x.total:0)),0),
-          tot:historyRows.reduce((s,x)=>s+num(x.total),0)};
+          tot:historyRows.reduce((s,x)=>s+num(x.total)-(x.tipo==='domicilio'?num(x.costo_domicilio):0),0),
+          dom:historyRows.reduce((s,x)=>s+(x.tipo==='domicilio'?num(x.costo_domicilio):0),0),
+          pagos:historyRows.reduce((s,x)=>s+(x.tipo==='domicilio'&&x.forma_pago==='transferencia'?num(x.costo_domicilio):0),0),
+          mixto:historyRows.some(x=>x.tipo==='domicilio'&&x.forma_pago==='mixto')};
 }
 function renderHistory(){
   const a=$('history-stats'),l=$('history-orders'),v=$('closure-view');a.replaceChildren();l.replaceChildren();v.replaceChildren();
-  const x=historyStats();addTotal(a,x.n+' venta(s)',x.tot);addTotal(a,'Efectivo',x.ef);addTotal(a,'Transferencias',x.tr);
+  const x=historyStats();addTotal(a,'Ventas propias ('+x.n+')',x.tot);addTotal(a,'Domicilios (terceros)',x.dom);addTotal(a,'Efectivo bruto registrado',x.ef);addTotal(a,'Transferencias recibidas',x.tr);addTotal(a,'Pagos a domiciliarios estimados',x.pagos);
   if(!historyRows.length)l.append(make('p','muted','No hay ventas cobradas en esta fecha.'));
   for(const o of historyRows){
     const b=make('button','open-order');b.type='button';const d=make('div');
@@ -1510,7 +1513,15 @@ function renderHistory(){
     addTotal(v,'Efectivo contado',closure.efectivo_contado);
     addTotal(v,'Diferencia de efectivo',closure.diferencia);
     addTotal(v,'Gastos',closure.total_gastos||0);
-    addTotal(v,'Efectivo esperado después de gastos',num(closure.total_efectivo)-num(closure.total_gastos));
+    if(closure.efectivo_esperado!=null){
+      addTotal(v,'Ventas propias',closure.ventas_productos);
+      addTotal(v,'Domicilios (terceros)',closure.total_domicilios);
+      addTotal(v,'Pagos a domiciliarios calculados',closure.pagos_domiciliarios);
+      addTotal(v,'Efectivo esperado después de gastos',closure.efectivo_esperado);
+    }else{
+      addTotal(v,'Efectivo esperado original',num(closure.total_efectivo)-num(closure.total_gastos));
+      v.append(make('p','muted tiny','Cierre histórico: conserva los valores originales, sin ajuste de domicilios.'));
+    }
     for(const g of (Array.isArray(closure.gastos_detalle)?closure.gastos_detalle:[]))addTotal(v,String(g.concepto),g.valor);
     v.append(make('p','muted tiny','Registrado: '+colombiaDateTime(closure.creado_en)+' · Usuario: '+(closure.creado_por||'No registrado')));
     if(closure.verificado_en)v.append(make('p','ok','Verificado: '+colombiaDateTime(closure.verificado_en)+' · Usuario: '+(closure.verificado_por||'No registrado')));
@@ -1529,10 +1540,12 @@ function renderClosurePreview(){
   }
   const x=historyStats();
   box.append(make('div','preview-heading','Resumen automático · '+historyLoadedDate));
-  addTotal(box,'Ventas cobradas ('+x.n+')',x.tot);
-  addTotal(box,'Transferencias',x.tr);
-  addTotal(box,'Efectivo esperado',x.ef);
-  box.append(make('p','preview-note','El efectivo esperado incluye solo ventas cobradas en efectivo. No incluye base de caja, retiros ni otros movimientos.'));
+  addTotal(box,'Ventas propias ('+x.n+')',x.tot);
+  addTotal(box,'Transferencias recibidas',x.tr);
+  addTotal(box,'Domicilios (terceros)',x.dom);
+  addTotal(box,'Pagos a domiciliarios estimados',x.pagos);
+  if(!x.mixto)addTotal(box,'Efectivo esperado antes de gastos',x.ef-x.dom);
+  box.append(make('p','preview-note',x.mixto?'Domicilio mixto: requiere revisión del administrador.':'Sin base de caja. Supone liquidación de domicilios en la misma jornada.'));
   const diff=$('cash-difference');
   if(closure){
     diff.classList.remove('error');
@@ -1552,7 +1565,8 @@ function renderClosurePreview(){
     return;
   }
   diff.classList.remove('error');
-  const difference=counted-x.ef;
+  if(x.mixto){diff.textContent='Revisar domicilio con pago mixto antes del cierre.';return;}
+  const difference=counted-(x.ef-x.dom);
   diff.textContent=difference===0?'Diferencia: $ 0 · El efectivo coincide.':
     'Diferencia estimada: '+money(difference)+' · '+(difference>0?'Sobra efectivo.':'Falta efectivo.');
 }
@@ -1578,10 +1592,11 @@ async function closeCash(){
       status('close-status','Este día ya tiene un cierre registrado.',true);return;
     }
     const x=historyStats();
-    if(x.n!==before.n||x.tot!==before.tot||x.ef!==before.ef||x.tr!==before.tr){
+    if(x.n!==before.n||x.tot!==before.tot||x.ef!==before.ef||x.tr!==before.tr||x.dom!==before.dom||x.pagos!==before.pagos||x.mixto!==before.mixto){
       status('close-status','Se registraron cambios en las ventas. Revisa el resumen actualizado y vuelve a pulsar Registrar cierre.',true);return;
     }
-    if(!confirm('¿Registrar cierre de '+date+'? Ventas '+money(x.tot)+'; transferencia '+money(x.tr)+'; efectivo esperado '+money(x.ef)+'; contado '+money(counted)+'; diferencia '+money(counted-x.ef)+'. No se podrá registrar nuevamente esta fecha.'))return;
+    if(x.mixto){status('close-status','Revisar domicilio con pago mixto.',true);return;}
+    if(!confirm('¿Registrar cierre de '+date+'? Ventas propias '+money(x.tot)+'; transferencia '+money(x.tr)+'; efectivo esperado sin gastos '+money(x.ef-x.dom)+'; contado '+money(counted)+'; diferencia '+money(counted-(x.ef-x.dom))+'. No se podrá registrar nuevamente esta fecha.'))return;
     const r=await db.rpc('majjos_cerrar_caja',{p_fecha:date,p_efectivo_contado:counted});
     if(r.error)throw r.error;
     await refreshHistory();toast('Cierre registrado');
@@ -1595,8 +1610,8 @@ function printHistory(){
   if(role!=='administrador')return;
   const a=$('print-area'),x=historyStats();printHeader(a,'RESUMEN DE CAJA');
   a.append(make('div','','Fecha (Colombia): '+$('history-date').value));
-  addTotal(a,'Ventas: '+x.n,x.tot);addTotal(a,'Efectivo',x.ef);addTotal(a,'Transferencias',x.tr);
-  if(closure){addTotal(a,'Efectivo contado',closure.efectivo_contado);addTotal(a,'Diferencia',closure.diferencia)}
+  addTotal(a,'Ventas propias: '+x.n,x.tot);addTotal(a,'Domicilios',x.dom);addTotal(a,'Efectivo bruto',x.ef);addTotal(a,'Transferencias',x.tr);
+  if(closure){addTotal(a,'Gastos',closure.total_gastos);if(closure.efectivo_esperado!=null){addTotal(a,'Pagos domiciliarios',closure.pagos_domiciliarios);addTotal(a,'Efectivo esperado',closure.efectivo_esperado);}else a.append(make('div','','Cierre histórico sin ajuste de domicilios'));addTotal(a,'Efectivo contado',closure.efectivo_contado);addTotal(a,'Diferencia',closure.diferencia)}
   a.append(make('div','pr-line thermal-muted','Reporte interno · MAJJOS'));
   printThermal();
 }
@@ -1640,9 +1655,10 @@ function renderMonthly(){
   const totals=$('monthly-totals'),days=$('monthly-days');
   totals.replaceChildren();days.replaceChildren();
   const t=monthlyTotals();
-  addTotal(totals,'Ventas cobradas ('+t.n+')',t.tot);
-  addTotal(totals,'Efectivo',t.ef);
-  addTotal(totals,'Transferencias',t.tr);
+  addTotal(totals,'Ventas propias ('+t.n+')',t.tot);
+  addTotal(totals,'Domicilios (terceros)',t.ef+t.tr-t.tot);
+  addTotal(totals,'Efectivo bruto registrado',t.ef);
+  addTotal(totals,'Transferencias recibidas',t.tr);
   if(!monthlyRows.length){
     days.append(make('p','muted','No hay ventas ni cierres registrados en este mes.'));
     return;
@@ -1650,7 +1666,7 @@ function renderMonthly(){
   for(const r of monthlyRows){
     const box=make('div','row-item');
     const title=make('strong','',r.fecha+' · '+(Number(r.ventas)||0)+' venta(s) · '+money(r.total));
-    const methods=make('small','', 'Efectivo '+money(r.efectivo)+' · Transferencias '+money(r.transferencias));
+    const methods=make('small','', 'Efectivo bruto '+money(r.efectivo)+' · Transferencias '+money(r.transferencias)+' · Domicilios '+money(num(r.efectivo)+num(r.transferencias)-num(r.total)));
     const state=make('small','',r.cierre_registrado?'Cierre diario registrado':'Sin cierre diario registrado');
     box.append(title,methods,state);
     if(r.cierre_registrado){
@@ -1664,14 +1680,15 @@ function printMonthly(){
   const a=$('print-area'),t=monthlyTotals();
   printHeader(a,'REPORTE MENSUAL');
   a.append(make('div','','Mes (Colombia): '+monthlyQueryMonth));
-  addTotal(a,'Ventas ('+t.n+')',t.tot);
-  addTotal(a,'Efectivo',t.ef);
+  addTotal(a,'Ventas propias ('+t.n+')',t.tot);
+  addTotal(a,'Domicilios',t.ef+t.tr-t.tot);
+  addTotal(a,'Efectivo bruto',t.ef);
   addTotal(a,'Transferencias',t.tr);
   a.append(make('div','pr-line'));
   for(const r of monthlyRows){
     const line=make('div','pr-line');
     line.append(make('strong','',r.fecha+' · '+(Number(r.ventas)||0)+' venta(s)'));
-    line.append(make('div','','Total: '+money(r.total)));
+    line.append(make('div','','Ventas propias: '+money(r.total)+' · Domicilios: '+money(num(r.efectivo)+num(r.transferencias)-num(r.total))));
     line.append(make('div','','Efectivo: '+money(r.efectivo)+' · Transferencias: '+money(r.transferencias)));
     line.append(make('div','','Cierre: '+(r.cierre_registrado?'registrado':'pendiente')));
     a.append(line);
