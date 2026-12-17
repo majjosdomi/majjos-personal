@@ -398,6 +398,8 @@ body{background:var(--paper)}
 #workspace.cashier-ui #caja-home>#receipts-open{grid-column:2;grid-row:2}
 #workspace.cashier-ui #home .premium-nav a{padding:8px 10px}
 }
+
+@media screen {#club-admin-page #club-stats-card{grid-column:1/-1} .club-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0} .club-stat{border:1px solid var(--line);background:#fcfaf6;border-radius:12px;padding:13px;min-width:0} .club-stat span{display:block;font-size:12px;color:#6e665d} .club-stat strong{display:block;font-size:clamp(22px,4vw,30px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:5px} .club-stat:first-child{background:#fff1e7;border-color:#edcfb6} @media(min-width:700px){.club-stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -593,6 +595,21 @@ body{background:var(--paper)}
     <button id="club-back-admin" type="button" class="outline">← Volver a Administración</button>
     <div class="eyebrow" style="margin-top:20px">ADMINISTRADOR · FIDELIZACIÓN</div><h1>Club MAJJOS</h1>
     <p id="club-admin-status" class="status" role="status"></p>
+    <section id="club-stats-card" class="card" aria-labelledby="club-stats-heading">
+      <div class="title-row"><h2 id="club-stats-heading">Estadísticas del Club</h2><button id="club-stats-refresh" type="button" class="outline">Actualizar</button></div>
+      <div class="club-stats-grid">
+        <div class="club-stat"><span>Socios registrados</span><strong id="club-stat-total_socios">—</strong></div>
+        <div class="club-stat"><span>Socios activos</span><strong id="club-stat-socios_activos">—</strong></div>
+        <div class="club-stat"><span>Registros de hoy</span><strong id="club-stat-registros_hoy">—</strong></div>
+        <div class="club-stat"><span>Registros del mes</span><strong id="club-stat-registros_mes">—</strong></div>
+        <div class="club-stat"><span>Socios con compras</span><strong id="club-stat-socios_con_compras">—</strong></div>
+        <div class="club-stat"><span>Premios entregados</span><strong id="club-stat-premios_entregados">—</strong></div>
+        <div class="club-stat"><span>Puntos otorgados</span><strong id="club-stat-puntos_otorgados">—</strong></div>
+        <div class="club-stat"><span>Puntos vigentes</span><strong id="club-stat-puntos_vigentes">—</strong></div>
+      </div>
+      <p class="muted tiny">Registros según la fecha de Colombia. Puntos vigentes: restantes sin vencer, no equivalen necesariamente al saldo disponible para canjear.</p>
+      <p id="club-stats-status" class="status" role="status"></p>
+    </section>
     <div class="card">
       <div class="title-row"><h2 style="margin:0">Estado del club</h2><span id="club-admin-flag" class="pill">Consultando…</span></div>
       <p class="club-notice">Mantén el Club desactivado hasta terminar las pruebas de correo, caja, canjes presenciales y condiciones de uso. Activar es un paso separado de guardar la configuración.</p>
@@ -1792,8 +1809,25 @@ const clubOps=(()=>{
  const validBill=(o,n,id)=>still(o)&&n===billSeq&&bill?.order?.id===id;
  const validRedeem=(o,n)=>still(o)&&n===redeemSeq;
  const validAdmin=(o,n)=>still(o)&&isAdmin()&&n===adminSeq;
+ const statsKeys = ['total_socios', 'socios_activos', 'registros_hoy', 'registros_mes', 'socios_con_compras', 'premios_entregados', 'puntos_otorgados', 'puntos_vigentes'];
+ let statsSeq=0;
+ function clearStats(){statsSeq++;for(const k of statsKeys)text('club-stat-'+k,'—');status('club-stats-status','');}
+ async function loadStats(){
+  if(!isAdmin()||$('club-admin-page').hidden)return;
+  clearStats();const own=owner(),n=statsSeq;
+  const live=()=>still(own)&&isAdmin()&&n===statsSeq&&!$('club-admin-page').hidden;
+  status('club-stats-status','Consultando estadísticas…');
+  try{
+   const data=await rpc('majjos_club_estadisticas_admin',{});
+   if(!live())return;
+   if(!data||statsKeys.some(k=>data[k]==null||!Number.isSafeInteger(Number(data[k]))||Number(data[k])<0))throw Error('Respuesta de estadísticas incompleta o inválida');
+   const fmt=new Intl.NumberFormat('es-CO');
+   for(const k of statsKeys)text('club-stat-'+k,fmt.format(Number(data[k])));
+   status('club-stats-status','Actualizado: '+colombiaDateTime(new Date().toISOString()));
+  }catch(e){if(live())status('club-stats-status','No se pudieron consultar las estadísticas. Pulsa Actualizar. '+formatError(e),true);}
+ }
  function reset(){
-  generation++;billSeq++;redeemSeq++;adminSeq++;memberSeq++;
+  clearStats();generation++;billSeq++;redeemSeq++;adminSeq++;memberSeq++;
   billState=null;billConfig=null;billLoading=false;linkBusy=false;billBalance=null;redeemBusy=false;validated=null;redeemOrder=null;delivered=null;adminBusy=false;memberBusy=false;config=null;rewards=[];products=[];editReward=null;
   $('club-bill').hidden=true;$('club-open-redeem').hidden=true;$('club-open-admin').hidden=true;
   $('club-socio-id').value='';$('club-redeem-member').value='';$('club-code').value='';$('club-redeem-result').replaceChildren();$('club-redeem-actions').replaceChildren();
@@ -1970,7 +2004,7 @@ const clubOps=(()=>{
  function renderConfigFlags(){if(!config){$('club-config-save').disabled=true;$('club-toggle').disabled=true;$('club-reward-save').disabled=true;}}
  async function openAdmin(){
   if(!isAdmin()||adminBusy||charging||linkBusy)return;
-  const own=owner(),n=++adminSeq;show('club-admin-page');window.scrollTo(0,0);adminLock(true);status('club-admin-status','Consultando configuración…');
+  const own=owner(),n=++adminSeq;show('club-admin-page');window.scrollTo(0,0);adminLock(true);status('club-admin-status','Consultando configuración…');void loadStats();
   try{
    const result=await Promise.all([getCfg(),db.from('majjos_club_premios').select('id,producto_id,nombre,puntos,activo,orden').order('orden',{ascending:true}),db.from('products').select('id,name,active').order('name')]);
    if(!validAdmin(own,n))return;
@@ -2027,7 +2061,7 @@ const clubOps=(()=>{
   }catch(e){if(live())status('club-member-status','No se pudo consultar: '+formatError(e),true)}
   finally{if(n===memberSeq&&still(own)){memberBusy=false;$('club-member-find').disabled=false}}
  }
- function leaveAdmin(){if(adminBusy)return;adminSeq++;memberSeq++;memberBusy=false;$('club-member-find').disabled=false;$('club-member-id').value='';$('club-member-result').replaceChildren();show('home');refreshHome()}
+ function leaveAdmin(){if(adminBusy)return;clearStats();adminSeq++;memberSeq++;memberBusy=false;$('club-member-find').disabled=false;$('club-member-id').value='';$('club-member-result').replaceChildren();show('home');refreshHome()}
  function wire(){
   $('club-bill-link').onclick=()=>bind();$('club-bill-unlink').onclick=()=>bind(true);
   $('club-bill-retry').onclick=retry;$('club-bill-redeem').onclick=()=>openRedeem(bill?.order);
@@ -2035,7 +2069,7 @@ const clubOps=(()=>{
   for(const id of ['club-redeem-member','club-code'])$(id).addEventListener('input',()=>{if(validated||delivered){validated=null;delivered=null;renderRedeem()}});
   $('club-redeem-member').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('club-code').focus()}});
   $('club-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();validateCode()}});
-  $('club-open-admin').onclick=openAdmin;$('club-back-admin').onclick=leaveAdmin;$('club-config-save').onclick=saveConfig;$('club-toggle').onclick=toggle;
+  $('club-stats-refresh').onclick=loadStats;$('club-open-admin').onclick=openAdmin;$('club-back-admin').onclick=leaveAdmin;$('club-config-save').onclick=saveConfig;$('club-toggle').onclick=toggle;
   $('club-reward-new').onclick=()=>edit();$('club-reward-save').onclick=saveReward;
   $('club-reward-product').addEventListener('change',()=>{if(!$('club-reward-name').value.trim())$('club-reward-name').value=products.find(p=>p.id===$('club-reward-product').value)?.name||''});
   $('club-member-find').onclick=findMember;
