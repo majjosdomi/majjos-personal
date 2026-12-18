@@ -1474,6 +1474,27 @@ function printBill(copyBill=null){
   a.append(make('div','thermal-muted','¡Gracias por elegir MAJJOS!'));
   printThermal();
 }
+let cierreRectificaciones=[];
+function rectActual(){return cierreRectificaciones[0]||null;}
+function renderRectificaciones(v,c){
+  const latest=rectActual();
+  if(latest){
+    v.append(make('p','ok',c.verificado_en?'Verificado · Rectificado':'Rectificado'));
+    addTotal(v,'Efectivo contado corregido',latest.efectivo_corregido);
+    addTotal(v,'Diferencia corregida',latest.diferencia_corregida);
+    const h=make('details','club-record');h.append(make('summary','','Historial de rectificaciones ('+cierreRectificaciones.length+')'));
+    for(const r of cierreRectificaciones){const item=make('div','row-item');item.append(make('strong','',colombiaDateTime(r.rectificado_en)),make('p','',r.motivo),make('small','','Efectivo: '+money(r.efectivo_anterior)+' → '+money(r.efectivo_corregido)),make('small','','Diferencia: '+money(r.diferencia_anterior)+' → '+money(r.diferencia_corregida)),make('small','','Usuario: '+r.rectificado_por));h.append(item);}v.append(h);
+  }
+  if(c.efectivo_esperado==null){v.append(make('p','muted tiny','Este cierre histórico no admite rectificación.'));return;}
+  const form=make('form','club-record');form.hidden=true;
+  const amount=make('input','field');amount.type='number';amount.min='0';amount.max='100000000';amount.step='1';amount.required=true;amount.value=latest?.efectivo_corregido??c.efectivo_contado;amount.setAttribute('aria-label','Efectivo contado corregido');
+  const reason=make('textarea','field');reason.required=true;reason.minLength=5;reason.maxLength=500;reason.setAttribute('aria-label','Motivo de rectificación');
+  const preview=make('p','muted');const update=()=>{preview.textContent=amount.value===''?'Ingresa el efectivo contado.':'Diferencia corregida: '+money(Number(amount.value)-Number(c.efectivo_esperado));};amount.oninput=update;update();
+  const save=make('button','primary','Guardar rectificación');save.type='submit';const msg=make('p','status');msg.setAttribute('role','status');
+  form.append(make('p','','Efectivo contado corregido (sin base)'),amount,make('p','','Motivo obligatorio'),reason,preview,save,msg);
+  const toggle=make('button','outline club-full','Rectificar cierre');toggle.type='button';toggle.onclick=()=>{form.hidden=!form.hidden;};v.append(toggle,form);
+  form.onsubmit=async e=>{e.preventDefault();if(role!=='administrador'||historyLoadedDate!==c.fecha||$('history-date').value!==c.fecha||save.disabled)return;const n=Number(amount.value),m=reason.value.trim();if(!amount.value||!Number.isInteger(n)||n<0||n>100000000||m.length<5||m.length>500){msg.textContent='Revisa el efectivo y el motivo.';return;}if(!confirm('¿Rectificar el cierre '+c.fecha+' con efectivo '+money(n)+'? Se conservará el original.'))return;save.disabled=true;try{const r=await db.rpc('majjos_rectificar_cierre',{p_fecha:c.fecha,p_efectivo_corregido:n,p_motivo:m});if(r.error)throw r.error;if(r.data?.rectificado!==true)throw Error('No se confirmó la rectificación. Consulta el historial antes de reintentar.');monthlyRows=[];monthlyQueryMonth='';$('monthly-totals').replaceChildren();$('monthly-days').replaceChildren();$('print-monthly').disabled=true;status('monthly-status','Consulta nuevamente el mes para ver la rectificación.');toast('Rectificación registrada');await refreshHistory();}catch(e){msg.textContent=formatError(e);save.disabled=false;}};
+}
 async function openHistory(){
   if(role!=='administrador')return;
   $('history-date').value=colombiaDay();
@@ -1494,12 +1515,14 @@ async function refreshHistory(){
   $('cash-difference').textContent='';
   const t=++requestToken;
   try{
-    const [r,c]=await Promise.all([
+    const [r,c,rect]=await Promise.all([
       db.rpc('majjos_historial_caja_v2',{p_desde:date,p_hasta:date}),
-      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en,creado_por,verificado_en,verificado_por,gastos_detalle,total_gastos,ventas_productos,total_domicilios,pagos_domiciliarios,efectivo_esperado').eq('fecha',date).maybeSingle()
+      db.from('majjos_cierres_caja').select('fecha,numero_ventas,total_efectivo,total_transferencia,total_ventas,efectivo_contado,diferencia,creado_en,creado_por,verificado_en,verificado_por,gastos_detalle,total_gastos,ventas_productos,total_domicilios,pagos_domiciliarios,efectivo_esperado').eq('fecha',date).maybeSingle(),
+      db.rpc('majjos_historial_rectificaciones',{p_fecha:date})
     ]);
     if(t!==requestToken)return;
-    if(r.error)throw r.error;if(c.error)throw c.error;
+    if(r.error)throw r.error;if(c.error)throw c.error;if(rect.error)throw rect.error;
+    cierreRectificaciones=rect.data||[];
     historyRows=r.data||[];closure=c.data||null;historyLoadedDate=date;renderHistory();
     status('history-status',historyRows.length+' venta(s) consultada(s).');
   }catch(e){status('history-status','No se pudo consultar: '+formatError(e),true)}
@@ -1543,6 +1566,7 @@ function renderHistory(){
     v.append(make('p','muted tiny','Registrado: '+colombiaDateTime(closure.creado_en)+' · Usuario: '+(closure.creado_por||'No registrado')));
     if(closure.verificado_en)v.append(make('p','ok','Verificado: '+colombiaDateTime(closure.verificado_en)+' · Usuario: '+(closure.verificado_por||'No registrado')));
     else {const b=make('button','primary','Verificar cierre');b.type='button';b.onclick=async()=>{if(role!=='administrador'||!confirm('¿Confirmas que revisaste este cierre y sus soportes?'))return;const date=closure.fecha;b.disabled=true;try{const r=await db.rpc('majjos_verificar_cierre',{p_fecha:date});if(r.error)throw r.error;await refreshHistory()}catch(e){status('close-status',formatError(e),true);b.disabled=false}};v.append(b)}
+    renderRectificaciones(v,closure);
     status('close-status','Este día ya tiene un cierre de caja registrado.');
   }else{status('close-status','Aún no se ha registrado cierre de este día.')}
 }
@@ -1566,7 +1590,7 @@ function renderClosurePreview(){
   const diff=$('cash-difference');
   if(closure){
     diff.classList.remove('error');
-    diff.textContent='Cierre registrado. Efectivo contado: '+money(closure.efectivo_contado)+' · Diferencia: '+money(closure.diferencia)+'.';
+    diff.textContent='Cierre registrado'+(rectActual()?' · Rectificado':'')+'. Efectivo contado: '+money(rectActual()?.efectivo_corregido??closure.efectivo_contado)+' · Diferencia: '+money(rectActual()?.diferencia_corregida??closure.diferencia)+'.';
     return;
   }
   const raw=$('cash-counted').value.trim();
@@ -1624,11 +1648,12 @@ async function closeCash(){
   }
 }
 function printHistory(){
-  if(role!=='administrador')return;
+  if(role!=='administrador'||historyLoadedDate!==$('history-date').value)return;
   const a=$('print-area'),x=historyStats();printHeader(a,'RESUMEN DE CAJA');
   a.append(make('div','','Fecha (Colombia): '+$('history-date').value));
   addTotal(a,'Ventas propias: '+x.n,x.tot);addTotal(a,'Domicilios',x.dom);addTotal(a,'Efectivo bruto',x.ef);addTotal(a,'Transferencias',x.tr);
   if(closure){addTotal(a,'Gastos',closure.total_gastos);if(closure.efectivo_esperado!=null){addTotal(a,'Pagos domiciliarios',closure.pagos_domiciliarios);addTotal(a,'Efectivo esperado',closure.efectivo_esperado);}else a.append(make('div','','Cierre histórico sin ajuste de domicilios'));addTotal(a,'Efectivo contado',closure.efectivo_contado);addTotal(a,'Diferencia',closure.diferencia)}
+  if(closure&&rectActual()){addTotal(a,'Efectivo corregido',rectActual().efectivo_corregido);addTotal(a,'Diferencia corregida',rectActual().diferencia_corregida);a.append(make('div','','Cierre rectificado'));}
   a.append(make('div','pr-line thermal-muted','Reporte interno · MAJJOS'));
   printThermal();
 }
@@ -1649,7 +1674,10 @@ async function refreshMonthly(){
     const r=await db.rpc('majjos_resumen_mensual',{p_mes:month+'-01'});
     if(check!==requestToken||role!=='administrador')return;
     if(r.error)throw r.error;
-    monthlyRows=Array.isArray(r.data)?r.data:[];
+    const rows=Array.isArray(r.data)?r.data:[];
+    const updated=await Promise.all(rows.map(async row=>{if(!row.cierre_registrado)return row;const h=await db.rpc('majjos_historial_rectificaciones',{p_fecha:row.fecha});if(h.error)throw h.error;const last=h.data?.[0];return last?{...row,rectificado:true,diferencia_original:row.diferencia,diferencia:last.diferencia_corregida,efectivo_contado:last.efectivo_corregido}:row;}));
+    if(check!==requestToken||role!=='administrador')return;
+    monthlyRows=updated;
     monthlyQueryMonth=month;
     renderMonthly();
     status('monthly-status','Mes consultado. Datos de ventas cobradas en Supabase.');
@@ -1687,7 +1715,7 @@ function renderMonthly(){
     const state=make('small','',r.cierre_registrado?'Cierre diario registrado':'Sin cierre diario registrado');
     box.append(title,methods,state);
     if(r.cierre_registrado){
-      box.append(make('small','', 'Diferencia efectivo: '+money(r.diferencia)));
+      box.append(make('small','', (r.rectificado?'Diferencia corregida: ':'Diferencia efectivo: ')+money(r.diferencia)+(r.rectificado?' · Original: '+money(r.diferencia_original):'')));
     }
     days.append(box);
   }
@@ -1708,6 +1736,7 @@ function printMonthly(){
     line.append(make('div','','Ventas propias: '+money(r.total)+' · Domicilios: '+money(num(r.efectivo)+num(r.transferencias)-num(r.total))));
     line.append(make('div','','Efectivo: '+money(r.efectivo)+' · Transferencias: '+money(r.transferencias)));
     line.append(make('div','','Cierre: '+(r.cierre_registrado?'registrado':'pendiente')));
+    if(r.cierre_registrado)line.append(make('div','',(r.rectificado?'Diferencia corregida: ':'Diferencia: ')+money(r.diferencia)+(r.rectificado?' · Original: '+money(r.diferencia_original):'')));
     a.append(line);
   }
   a.append(make('div','thermal-muted','Resumen interno · No es factura electrónica DIAN'));
